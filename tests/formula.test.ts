@@ -69,9 +69,12 @@ describe('formula parser', () => {
     expect(parseFormula(text, names)).toBeNull()
   })
 
-  it.each(['a / 0', 'a / (b - 2)', '2 ^ 13', '2 ^ (a * b * 2)', '9999999 ^ 12', '(-8) ^ 0.5'])('gives no value for %s', (text) => {
-    expect(value(text)).toBeNull()
-  })
+  it.each(['a / 0', 'a / (b - 2)', '2 ^ 13', '2 ^ (a * b * 2)', '9999999 ^ 12', '(-8) ^ 0.5'])(
+    'gives no value for %s',
+    (text) => {
+      expect(value(text)).toBeNull()
+    },
+  )
 
   it.each([
     ['(a+b)/2', '(first + second) ÷ 2'],

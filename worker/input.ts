@@ -1,4 +1,4 @@
-import type { CoachRequest, MatchRequest } from '../shared/api'
+import type { CoachRequest, InvestigateRequest, MatchRequest } from '../shared/api'
 import { MAX_COACH_TURNS, MAX_TEXT_LENGTH, cleanText } from '../shared/flow'
 import { isTopicId } from '../shared/topics'
 
@@ -34,4 +34,13 @@ export function readMatch(body: unknown): MatchRequest | null {
   if (!isObject(body) || !isTopicId(body.topicId)) return null
   const method = text(body.method)
   return method === null ? null : { topicId: body.topicId, method }
+}
+
+export function readInvestigate(body: unknown): InvestigateRequest | null {
+  const base = readMatch(body)
+  if (!base || !isObject(body)) return null
+  const { first, twin } = body
+  if (typeof first !== 'number' || typeof twin !== 'number') return null
+  if (Math.abs(first) > 1e9 || Math.abs(twin) > 1e9) return null
+  return { ...base, first, twin }
 }

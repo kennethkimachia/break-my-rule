@@ -1,10 +1,11 @@
 // Goes through three student paths in a real browser, at phone size.
-//   node scripts/live-check.mjs [url] [folder for screenshots]
+//   node scripts/live-check.mjs [url] [folder for screenshots] [--ai]
 // Needs Google Chrome. Set CHROME_PATH if it is not in the usual place.
 import puppeteer from 'puppeteer-core'
 
-const url = process.argv[2] ?? 'https://break-my-rule.kimachiakenneth.workers.dev'
-const shots = process.argv[3]
+const [first, second] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
+const url = first ?? 'https://break-my-rule.kimachiakenneth.workers.dev'
+const shots = second
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   args: ['--no-first-run'],
@@ -41,6 +42,20 @@ const paths = {
     [null, 'Try it on one last question', 'One last question'],
     ['80', 'Check', 'You finished with a method that held up'],
   ],
+}
+
+// Needs the OpenAI key on the server, so it only runs with --ai.
+if (process.argv.includes('--ai')) {
+  paths['unlisted rule'] = [
+    [null, 'Average speed', 'Start with this one'],
+    ['50', 'Check', 'How did you get that?'],
+    ['added the distances and halved it', 'Next', 'Now try its twin'],
+    ['60', 'Check', 'Let’s check with another one'],
+    ['59', 'Check', 'Could this be what you did?'],
+    [null, 'Yes', 'Then that rule worked on the first question'],
+    [null, 'Try it on one last question', 'One last question'],
+    ['40 km/h', 'Check', 'You finished with a method that held up'],
+  ]
 }
 
 async function walk(name, steps) {

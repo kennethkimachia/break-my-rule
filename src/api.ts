@@ -1,4 +1,11 @@
-import type { CoachRequest, CoachResponse, MatchRequest, MatchResponse } from '../shared/api'
+import type {
+  CoachRequest,
+  CoachResponse,
+  InvestigateRequest,
+  InvestigateResponse,
+  MatchRequest,
+  MatchResponse,
+} from '../shared/api'
 
 /** A little longer than the Worker's own limit, to allow for a slow connection. */
 const TIMEOUT_MS = 10_000
@@ -23,3 +30,5 @@ export const askCoach = (request: CoachRequest, signal: AbortSignal) =>
   post<CoachResponse>('/api/coach', request, signal)
 
 export const askMatch = (request: MatchRequest) => post<MatchResponse>('/api/match', request)
+
+export const askInvestigator = (request: InvestigateRequest) => post<InvestigateResponse>('/api/investigate', request)

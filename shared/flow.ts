@@ -1,4 +1,5 @@
 import { classify, type Outcome } from './answers'
+import { evidenceFor, explains, parseFormula } from './formula'
 import { TOPICS, type Question, type QuestionId, type TopicId } from './topics'
 
 /**
@@ -143,6 +144,15 @@ function answer(state: FlowState, value: number): FlowState {
   }
 }
 
+/** An idea is kept only if it gives both of this student's answers, whoever proposed it. */
+function isPossible(state: FlowState, text: string): boolean {
+  const { first, twin } = state.answers
+  if (!first || twin?.outcome !== 'other' || state.idea) return false
+  const topic = TOPICS[state.topicId]
+  const formula = parseFormula(text, Object.keys(topic.names))
+  return formula !== null && explains(formula, evidenceFor(topic, first.value, twin.value))
+}
+
 /** Events that do not fit the current stage are ignored, so late or repeated ones are harmless. */
 export function reduce(state: FlowState, event: FlowEvent): FlowState {
   switch (event.type) {
@@ -194,7 +204,7 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
       return state.method === event.method ? { ...state, match: event.label } : state
 
     case 'idea':
-      return state.answers.twin?.outcome === 'other' ? { ...state, idea: event.formula } : state
+      return isPossible(state, event.formula) ? { ...state, idea: event.formula } : state
 
     case 'idea_reply':
       return state.idea ? { ...state, ideaReply: event.reply } : state

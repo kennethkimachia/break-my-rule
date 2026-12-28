@@ -19,3 +19,13 @@ export interface MatchRequest {
 }
 
 export type MatchResponse = { source: 'ai'; label: MatchLabel } | { source: 'fallback' }
+
+export interface InvestigateRequest {
+  topicId: TopicId
+  method: string
+  /** The student's answers. The Worker checks that no known rule explains them. */
+  first: number
+  twin: number
+}
+
+export type InvestigateResponse = { source: 'ai'; formula: string } | { source: 'fallback' }

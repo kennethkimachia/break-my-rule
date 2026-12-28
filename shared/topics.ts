@@ -251,7 +251,7 @@ const speed = defineTopic<SpeedInput>({
   level: 'Ages 14–16',
   blurb: 'A journey in two parts, at two speeds. How fast was it overall?',
   unit: 'km/h',
-  suffix: ' km/h',
+  suffix: '\u00a0km/h',
   answerHint: 'Type a number, such as 55.',
   wrongDid: 'averaged the two speeds',
   wrongDo: 'average the two speeds',

@@ -10,10 +10,12 @@ import {
   type Reply,
 } from '../../shared/flow'
 import { TOPICS, show, type Question, type Topic, type TopicId } from '../../shared/topics'
-import { askMatch } from '../api'
+import { classify } from '../../shared/answers'
+import { askInvestigator, askMatch } from '../api'
 import { confirmLead, heldNote } from '../followups'
 import { BreakScreen } from './BreakScreen'
 import { Explanation } from './Explanation'
+import { Idea } from './Idea'
 import { ProgressRuler } from './ProgressRuler'
 import { Summary } from './Summary'
 import { TopicList } from './TopicList'
@@ -49,7 +51,15 @@ const TITLES = {
   final: 'One last question',
 }
 
-function QuestionScreen({ question, topic, send }: { question: Question; topic: Topic; send: FlowProps['send'] }) {
+function QuestionScreen({
+  question,
+  topic,
+  onAnswer,
+}: {
+  question: Question
+  topic: Topic
+  onAnswer: (value: number) => void
+}) {
   return (
     <>
       <ScreenTitle>{TITLES[question.id]}</ScreenTitle>
@@ -58,7 +68,7 @@ function QuestionScreen({ question, topic, send }: { question: Question; topic: 
         <CardContent>
           <p className="text-xl leading-relaxed">{question.prompt}</p>
           {question.tex && <Maths tex={question.tex} className="mt-3 text-2xl" />}
-          <AnswerForm topic={topic} onAnswer={(value) => send({ type: 'answer', value })} />
+          <AnswerForm topic={topic} onAnswer={onAnswer} />
         </CardContent>
       </Card>
     </>
@@ -67,7 +77,19 @@ function QuestionScreen({ question, topic, send }: { question: Question; topic: 
 
 function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topic }) {
   const question = currentQuestion(state)
-  if (question) return <QuestionScreen question={question} topic={topic} send={send} />
+  if (question) {
+    const onAnswer = (value: number) => {
+      send({ type: 'answer', value })
+      if (question.id !== 'twin' || classify(question, value) !== 'other' || Object.keys(topic.names).length === 0)
+        return
+      // Runs while the student works on the second twin. Nothing waits for it.
+      const first = state.answers.first?.value ?? 0
+      void askInvestigator({ topicId: topic.id, method: state.method, first, twin: value }).then((found) => {
+        if (found?.source === 'ai') send({ type: 'idea', formula: found.formula })
+      })
+    }
+    return <QuestionScreen question={question} topic={topic} onAnswer={onAnswer} />
+  }
 
   const { first, twin, backup } = topic.questions
   const given = (id: 'first' | 'twin' | 'backup') => show(state.answers[id]?.value ?? 0) + topic.suffix
@@ -170,12 +192,12 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
           <p>
             You answered <strong>{given('twin')}</strong>. {confirmLead(state)} Is that what you did?
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             {replies.map(([reply, label]) => (
               <Button
                 key={reply}
                 variant="outline"
-                className="min-w-24"
+                className="min-w-20"
                 onClick={() => send({ type: 'confirm', reply })}
               >
                 {label}
@@ -221,6 +243,13 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
             For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct
             answer is <strong>{show(shown.correct) + topic.suffix}</strong>.
           </p>
+          {state.calculation && (
+            <p className="border-l-4 border-ruler pl-3 break-words">
+              <span className="block text-base text-soft">Your calculation for “{twin.short}”</span>
+              {state.calculation}
+            </p>
+          )}
+          <Idea state={state} send={send} />
           <Explanation topic={topic} question={shown} title="A rule that holds" />
           {next('Try it on one last question')}
         </div>

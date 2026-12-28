@@ -37,13 +37,27 @@ export function About({ onClear }: { onClear: () => void }) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-2xl font-extrabold">AI tools</h2>
-        <p>AI tools were used to help build this app.</p>
+        <h2 className="text-2xl font-extrabold">Where AI is used</h2>
+        <p>AI proposes, code checks. AI never marks an answer or decides what comes next. It does three small jobs:</p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>When a rule breaks, it can ask one or two short follow-up questions about why.</li>
+          <li>It reads your one-line method to choose the wording of a follow-up.</li>
+          <li>
+            If your answers fit no rule we know, it suggests a formula. You only see it if code finds that it gives both
+            of your answers.
+          </li>
+        </ul>
+        <p>If AI is slow or unavailable, you get a written explanation instead. AI can still word things badly.</p>
+        <p>AI tools were also used to help build this app.</p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-2xl font-extrabold">Your data</h2>
         <p>There are no accounts. Your progress is saved only in this browser, and you can clear it here.</p>
+        <p>
+          For the AI jobs above, your method, your replies and sometimes your answers are sent to OpenAI. This app does
+          not store or log them. Please don’t type your name or personal details.
+        </p>
         <Button
           variant="outline"
           onClick={() => {

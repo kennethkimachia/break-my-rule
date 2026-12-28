@@ -1,3 +1,5 @@
+import type { Topic } from './topics'
+
 /**
  * A small parser for formulas proposed by AI. It accepts numbers, a fixed list
  * of names, + − × ÷, powers and brackets, and nothing else. It never uses
@@ -158,33 +160,35 @@ function work(formula: Formula, inputs: Record<string, number>): number | null {
 }
 
 const STRENGTH: Record<Operator, number> = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4 }
-const SYMBOL: Record<Operator, string> = { '+': ' + ', '-': ' − ', '*': ' × ', '/': ' ÷ ', '^': '^' }
+const SYMBOL = { '+': ' + ', '-': ' − ', '*': ' × ', '/': ' ÷ ' }
 
 function strength(formula: Formula): number {
   if (formula.kind === 'binary') return STRENGTH[formula.op]
   return formula.kind === 'minus' ? 3 : 5
 }
 
-/** Writes a formula for reading, with each name replaced by whatever `word` returns. */
-export function write(formula: Formula, word: (name: string) => string): string {
+/**
+ * Writes a formula for reading, with each name replaced by whatever `word`
+ * returns. `power` is how to write "to the power of".
+ */
+export function write(formula: Formula, word: (name: string) => string, power = '^'): string {
+  const wrap = (part: Formula, needed: number) => {
+    const text = write(part, word, power)
+    return strength(part) < needed ? `(${text})` : text
+  }
   switch (formula.kind) {
     case 'number':
       return String(formula.value)
     case 'name':
       return word(formula.name)
     case 'minus':
-      return `−${wrap(formula.of, 4, word)}`
+      return `−${wrap(formula.of, 4)}`
     case 'binary': {
+      if (formula.op === '^') return wrap(formula.left, 5) + power + wrap(formula.right, 5)
       const mine = STRENGTH[formula.op]
-      const power = formula.op === '^'
-      return wrap(formula.left, power ? 5 : mine, word) + SYMBOL[formula.op] + wrap(formula.right, power ? 5 : mine + 1, word)
+      return wrap(formula.left, mine) + SYMBOL[formula.op] + wrap(formula.right, mine + 1)
     }
   }
-}
-
-function wrap(formula: Formula, needed: number, word: (name: string) => string): string {
-  const text = write(formula, word)
-  return strength(formula) < needed ? `(${text})` : text
 }
 
 function walk(formula: Formula, visit: (part: Formula) => void): void {
@@ -206,6 +210,14 @@ function reproduces(value: number, answer: number): boolean {
 export interface Evidence {
   inputs: Record<string, number>
   answer: number
+}
+
+/** The student's answers to the first question and its twin, with the inputs of each. */
+export function evidenceFor(topic: Pick<Topic, 'questions'>, first: number, twin: number): Evidence[] {
+  return [
+    { inputs: topic.questions.first.named, answer: first },
+    { inputs: topic.questions.twin.named, answer: twin },
+  ]
 }
 
 /**

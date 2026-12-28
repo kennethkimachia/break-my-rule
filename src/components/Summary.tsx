@@ -47,6 +47,9 @@ export function Summary({
               At the start you wrote: <strong>“{state.method}”</strong>
             </p>
           )}
+          {state.idea && state.ideaReply === 'yes' && (
+            <p className="mt-2">On the twin, you said you may have used a rule that AI suggested and code checked.</p>
+          )}
           <ol className="mt-3 divide-y divide-line">
             {QUESTION_IDS.map((id) => {
               const given = state.answers[id]
