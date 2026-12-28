@@ -92,7 +92,7 @@ AI tools are used to help work out which rule a student may have used.
 
 ## Setup
 
-Needs Node 22 or later.
+Needs Node 22.19 or later (22 or 24 recommended).
 
 ```bash
 npm install
