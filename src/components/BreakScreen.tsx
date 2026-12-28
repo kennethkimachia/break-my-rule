@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { useEffect, useRef } from 'react'
-import { isStuck, type FlowEvent, type FlowState } from '../../shared/flow'
+import { useEffect, useRef, useState } from 'react'
+import { MAX_COACH_TURNS, cleanText, isStuck, type FlowEvent, type FlowState } from '../../shared/flow'
 import { TOPICS, show } from '../../shared/topics'
+import { askCoach } from '../api'
 import { BrokenRuler, WorkedAndBroke } from './BrokenRuler'
 import { Explanation } from './Explanation'
 import { ScreenTitle, TextForm } from './ui'
@@ -22,10 +23,34 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
     wasShown.current = state.ruleShown
   }, [state.ruleShown])
 
-  const reply = (text: string) => {
-    if (isStuck(text)) return send({ type: 'show_rule' })
-    send({ type: 'coach_reply', text })
+  const [thinking, setThinking] = useState(false)
+  const request = useRef<AbortController>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  const showRule = () => {
+    request.current?.abort()
     send({ type: 'show_rule' })
+  }
+
+  const reply = async (text: string) => {
+    if (isStuck(text)) return showRule()
+    send({ type: 'coach_reply', text })
+    if (state.coach.length >= MAX_COACH_TURNS) return showRule()
+
+    const turns = state.coach.map((turn, i) => ({
+      question: turn.question,
+      reply: i === state.coach.length - 1 ? cleanText(text) : (turn.reply ?? ''),
+    }))
+    const { signal } = (request.current = new AbortController())
+    setThinking(true)
+    const answer = await askCoach(
+      { topicId: state.topicId, brokeOn: state.brokeOn ?? 'twin', method: state.method, turns },
+      signal,
+    )
+    if (signal.aborted) return
+    setThinking(false)
+    if (answer?.source === 'ai' && answer.move === 'ask') send({ type: 'coach_question', question: answer.message })
+    else send({ type: 'show_rule', note: answer?.source === 'ai' ? answer.message : undefined })
   }
 
   return (
@@ -74,8 +99,23 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
               submit="Send"
               onSubmit={reply}
               skip="Show me why"
-              onSkip={() => send({ type: 'show_rule' })}
+              onSkip={showRule}
+              focus={state.coach.length > 1}
             />
+          )}
+          {!state.ruleShown && !waiting && (
+            <>
+              {thinking && <p className="font-bold">Thinking of a question…</p>}
+              <Button variant="outline" onClick={showRule}>
+                Show me why
+              </Button>
+            </>
+          )}
+          {state.coachNote && <p>{state.coachNote}</p>}
+          {(state.coachNote || state.coach.some((turn) => turn.byAi)) && (
+            <p className="text-base text-muted-foreground">
+              AI wrote the follow-up {state.coachNote ? 'replies' : 'questions'}. Your answers were checked by code.
+            </p>
           )}
           {state.ruleShown && (
             <div ref={reason} tabIndex={-1} className="space-y-3 border-t border-line pt-4 outline-none">

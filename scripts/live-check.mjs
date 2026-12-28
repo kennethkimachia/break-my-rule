@@ -1,0 +1,94 @@
+// Goes through three student paths in a real browser, at phone size.
+//   node scripts/live-check.mjs [url] [folder for screenshots]
+// Needs Google Chrome. Set CHROME_PATH if it is not in the usual place.
+import puppeteer from 'puppeteer-core'
+
+const url = process.argv[2] ?? 'https://break-my-rule.kimachiakenneth.workers.dev'
+const shots = process.argv[3]
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
+  args: ['--no-first-run'],
+})
+
+/** Each step is [what to type or null, which button to press, text the next screen must show]. */
+const paths = {
+  'method held up': [
+    [null, 'Averages', 'Start with this one'],
+    ['70', 'Check', 'How did you get that?'],
+    ['added up all the marks then divided by the people', 'Next', 'Now try its twin'],
+    ['75', 'Check', 'Your method held up'],
+    [null, 'Try one last question', 'One last question'],
+    ['80', 'Check', 'Your method held up every time'],
+  ],
+  'rule broke': [
+    [null, 'The spam filter', 'Start with this one'],
+    ['90%', 'Check', 'How did you get that?'],
+    ['the filter is right 90% of the time', 'Next', 'Now try its twin'],
+    ['90', 'Check', 'Is that what you did?'],
+    [null, 'Yes', 'This rule broke here'],
+    ['there are way more real emails', 'Send', null],
+    [null, 'Show me why', 'A rule that holds'],
+    [null, 'Try it on one last question', 'One last question'],
+    ['75', 'Check', 'One rule broke. The new one held up.'],
+  ],
+  'unknown answer': [
+    [null, 'Averages', 'Start with this one'],
+    ['70', 'Check', 'How did you get that?'],
+    ['', 'Next', 'What did you do first with the numbers?'],
+    ['idk', 'Next', 'Now try its twin'],
+    ['73.33', 'Check', 'Let’s check with another one'],
+    ['61', 'Check', 'Here is how this one works'],
+    [null, 'Try it on one last question', 'One last question'],
+    ['80', 'Check', 'You finished with a method that held up'],
+  ],
+}
+
+async function walk(name, steps) {
+  const context = await browser.createBrowserContext()
+  const page = await context.newPage()
+  const problems = []
+  page.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`))
+  await page.setViewport({ width: 375, height: 760, deviceScaleFactor: 1.5 })
+  await page.goto(url, { waitUntil: 'networkidle0' })
+  let n = 0
+  for (const [text, button, expected] of steps) {
+    // The coach may already have shown the rule, so this button can be gone.
+    if (button === 'Show me why') {
+      await page.waitForFunction(
+        () =>
+          /A rule that holds|Show me why/.test(document.body.innerText) && !/Thinking/.test(document.body.innerText),
+        { timeout: 15000 },
+      )
+      if (await page.evaluate(() => document.body.innerText.includes('A rule that holds'))) continue
+    }
+    if (text !== null) {
+      await page.waitForSelector('main input')
+      await page.type('main input', text)
+    }
+    await page.evaluate((label) => {
+      const found = [...document.querySelectorAll('main button')].find((b) => b.innerText.includes(label))
+      if (!found) throw new Error(`No button "${label}"`)
+      found.click()
+    }, button)
+    if (expected) {
+      await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 12000 }, expected)
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    if (overflow) problems.push(`sideways scroll after "${button}"`)
+    if (shots) {
+      await new Promise((r) => setTimeout(r, 900))
+      await page.screenshot({ path: `${shots}/${name.replaceAll(' ', '-')}-${++n}.png`, fullPage: true })
+    }
+  }
+  await context.close()
+  if (problems.length) throw new Error(problems.join('; '))
+}
+
+const results = await Promise.allSettled(Object.entries(paths).map(([name, steps]) => walk(name, steps)))
+Object.keys(paths).forEach((name, i) => {
+  const r = results[i]
+  console.log(r.status === 'fulfilled' ? `PASS  ${name}` : `FAIL  ${name}: ${r.reason.message}`)
+})
+await browser.close()
+process.exit(results.every((r) => r.status === 'fulfilled') ? 0 : 1)

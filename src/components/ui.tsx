@@ -93,23 +93,28 @@ interface TextFormProps {
   /** Label for the button that moves on without writing anything. */
   skip: string
   onSkip: () => void
-  busy?: boolean
+  /** Move the cursor here when the box appears. */
+  focus?: boolean
 }
 
-export function TextForm({ label, submit, onSubmit, skip, onSkip, busy = false }: TextFormProps) {
+export function TextForm({ label, submit, onSubmit, skip, onSkip, focus = false }: TextFormProps) {
   const [text, setText] = useState('')
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focus) input.current?.focus({ preventScroll: true })
+  }, [focus])
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (busy) return
         onSubmit(text)
         setText('')
       }}
     >
       <Label htmlFor={id}>{label}</Label>
       <Input
+        ref={input}
         id={id}
         className="mt-2"
         value={text}
@@ -122,9 +127,7 @@ export function TextForm({ label, submit, onSubmit, skip, onSkip, busy = false }
         Please don’t type your name or personal details.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" disabled={busy}>
-          {submit}
-        </Button>
+        <Button type="submit">{submit}</Button>
         <Button variant="outline" onClick={onSkip}>
           {skip}
         </Button>
