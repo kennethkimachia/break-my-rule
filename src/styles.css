@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import 'katex/dist/katex.min.css';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-paper: #f3f7f5;
+  --color-grid: #dfe9e5;
+  --color-card: #ffffff;
+  --color-ink: #14312c;
+  --color-soft: #48625c;
+  --color-line: #b4c6c0;
+  --color-ruler: #ffc83d;
+  --color-ruler-pale: #fff1c9;
+  --color-held: #0a6552;
+  --color-held-pale: #dff2ec;
+  --color-broke: #b02a18;
+  --color-broke-pale: #fdeae6;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply min-h-dvh bg-paper font-sans text-lg leading-relaxed text-ink;
+    background-image:
+      linear-gradient(var(--color-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  /* Headings take focus when the screen changes, for screen readers. */
+  h1:focus {
+    outline: none;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-12 items-center justify-center rounded-md border-2 border-ink px-5 py-2 text-center font-bold;
+  }
+  .button-main {
+    @apply bg-ink text-white hover:bg-held;
+  }
+  .button-plain {
+    @apply bg-card text-ink hover:bg-ruler-pale;
+  }
+  .button:disabled {
+    @apply cursor-default opacity-60;
+  }
+  .panel {
+    @apply rounded-lg border border-line bg-card p-4 sm:p-6;
+  }
+  .field {
+    @apply w-full rounded-md border-2 border-soft bg-card px-3 py-2 text-lg placeholder:text-soft;
+  }
+  .link {
+    @apply font-bold underline decoration-2 underline-offset-4 hover:decoration-4;
+  }
+
+  /* The ruler: tick marks along the top edge of a yellow strip. */
+  .ruler {
+    background-color: var(--color-ruler);
+    background-image:
+      repeating-linear-gradient(90deg, var(--color-ink) 0 1.5px, transparent 1.5px 50px),
+      repeating-linear-gradient(90deg, var(--color-ink) 0 1px, transparent 1px 10px);
+    background-size: 100% 14px, 100% 7px;
+    background-position: 8px 0;
+    background-repeat: no-repeat;
+  }
+  .ruler-long {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 28%, calc(100% - 3px) 46%, calc(100% - 18px) 70%, calc(100% - 7px) 100%, 0 100%);
+  }
+  .ruler-end {
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 7px 100%, 0 70%, 15px 46%, 3px 28%);
+    transform: translateY(9px) rotate(9deg);
+    transform-origin: left center;
+    animation: snap 420ms cubic-bezier(0.3, 1.6, 0.5, 1) 350ms backwards;
+  }
+  .katex-display {
+    margin: 0;
+    text-align: left;
+  }
+  .katex-display > .katex {
+    text-align: left;
+  }
+}
+
+@keyframes snap {
+  from {
+    transform: translate(-12px, 0) rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ruler-end {
+    animation: none;
+  }
+}

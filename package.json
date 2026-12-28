@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:worker": "wrangler dev",
     "build": "vite build",
-    "preview": "vite build && vite preview",
+    "preview": "vite build && wrangler dev",
     "typecheck:app": "tsc -p tsconfig.json",
     "typecheck:worker": "tsc -p tsconfig.worker.json",
     "typecheck": "npm run typecheck:app && npm run typecheck:worker",
@@ -21,7 +22,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261223.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",

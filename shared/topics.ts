@@ -123,7 +123,7 @@ const averages = defineTopic<AveragesInput>({
   wrongDid: 'averaged the two averages',
   wrongDo: 'average the two averages',
   wrongRule: 'Average the averages',
-  correctRule: 'Find everyone’s marks added together, then divide by the number of people.',
+  correctRule: 'Add up everyone’s marks, then divide by the number of people.',
   names: {
     count_a: 'students in Class A',
     average_a: 'Class A’s average',
@@ -474,7 +474,7 @@ const area = defineTopic<AreaInput>({
       stepsTex:
         x === null
           ? `\\int_{${i.from}}^{${i.to}} (${expression})\\,dx = ${above}`
-          : `\\left|\\int_{${i.from}}^{${x}} (${expression})\\,dx\\right| + \\left|\\int_{${x}}^{${i.to}} (${expression})\\,dx\\right| = ${below} + ${above} = ${below + above}`,
+          : `\\int_{${i.from}}^{${i.to}} |${expression}|\\,dx = ${below} + ${above} = ${below + above}`,
       whyQuestion: 'Where is the line below the x-axis? What does an integral do with the space down there?',
       why:
         x === null

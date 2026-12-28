@@ -1,0 +1,193 @@
+import { currentQuestion, progress, type FlowEvent, type FlowState, type Reply } from '../../shared/flow'
+import { TOPICS, show, type Question, type Topic, type TopicId } from '../../shared/topics'
+import { BreakScreen } from './BreakScreen'
+import { Explanation } from './Explanation'
+import { ProgressRuler } from './ProgressRuler'
+import { Summary } from './Summary'
+import { TopicList } from './TopicList'
+import { AnswerForm, Maths, ScreenTitle, TextForm } from './ui'
+
+interface FlowProps {
+  state: FlowState
+  send: (event: FlowEvent) => void
+  open: (id: TopicId) => void
+  restart: () => void
+}
+
+export function Flow(props: FlowProps) {
+  const { state } = props
+  const topic = TOPICS[state.topicId]
+  return (
+    <>
+      <p className="mb-2 text-base">
+        <strong>{topic.title}</strong> <span className="text-soft">({topic.level})</span>
+      </p>
+      <ProgressRuler at={progress(state.stage)} done={state.stage === 'summary'} />
+      <div className="mt-7" key={state.stage}>
+        <Screen {...props} topic={topic} />
+      </div>
+    </>
+  )
+}
+
+const TITLES = { first: 'Start with this one', twin: 'Now try its twin', backup: 'Let’s check with another one', final: 'One last question' }
+
+function QuestionScreen({ question, topic, send }: { question: Question; topic: Topic; send: FlowProps['send'] }) {
+  return (
+    <>
+      <ScreenTitle>{TITLES[question.id]}</ScreenTitle>
+      {question.id === 'twin' && <p className="mt-3">Use the same method you used before.</p>}
+      <div className="panel mt-5">
+        <p className="text-xl leading-relaxed">{question.prompt}</p>
+        {question.tex && <Maths tex={question.tex} className="mt-3 text-2xl" />}
+        <AnswerForm topic={topic} onAnswer={(value) => send({ type: 'answer', value })} />
+      </div>
+    </>
+  )
+}
+
+function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topic }) {
+  const question = currentQuestion(state)
+  if (question) return <QuestionScreen question={question} topic={topic} send={send} />
+
+  const { first, twin, backup } = topic.questions
+  const given = (id: 'first' | 'twin' | 'backup') => show(state.answers[id]?.value ?? 0) + topic.suffix
+  const next = (label: string) => (
+    <button className="button button-main w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
+      {label}
+    </button>
+  )
+
+  switch (state.stage) {
+    case 'first_wrong':
+      return (
+        <div className="space-y-6">
+          <ScreenTitle>Not this time, and that’s fine</ScreenTitle>
+          <p>
+            You answered <strong>{given('first')}</strong>. The correct answer is{' '}
+            <strong>{show(first.correct) + topic.suffix}</strong>. Here is one way to get there.
+          </p>
+          <Explanation topic={topic} question={first} title="How it works" />
+          <section>
+            <h2 className="text-2xl font-extrabold">Try another topic</h2>
+            <p className="mt-1 mb-3">The next step here tests a method that already worked, so pick a different topic for now.</p>
+            <TopicList open={open} except={topic.id} />
+          </section>
+        </div>
+      )
+
+    case 'method':
+      return (
+        <>
+          <ScreenTitle>{given('first')} is correct. How did you get that?</ScreenTitle>
+          <div className="panel mt-5">
+            <TextForm
+              label="Your method, in one line"
+              submit="Next"
+              onSubmit={(text) => send({ type: 'method', text })}
+              skip="Skip"
+              onSkip={() => send({ type: 'method', text: '' })}
+            />
+          </div>
+        </>
+      )
+
+    case 'probe':
+      return (
+        <>
+          <ScreenTitle>What did you do first with the numbers?</ScreenTitle>
+          <div className="panel mt-5">
+            <TextForm
+              label="A few words is plenty"
+              submit="Next"
+              onSubmit={(text) => send({ type: 'method', text })}
+              skip="Skip"
+              onSkip={() => send({ type: 'method', text: '' })}
+            />
+          </div>
+        </>
+      )
+
+    case 'held':
+      return (
+        <div className="space-y-5">
+          <ScreenTitle>Your method held up</ScreenTitle>
+          <p>
+            <strong>{given('twin')}</strong> is correct. This twin was built to catch a common shortcut: if you{' '}
+            {topic.wrongDo}, you get {show(twin.wrong) + topic.suffix} here.
+          </p>
+          {state.method && (
+            <p className="border-l-4 border-ruler pl-3 break-words">
+              <span className="block text-base text-soft">Your method, in your words</span>“{state.method}”
+            </p>
+          )}
+          {next('Try one last question')}
+        </div>
+      )
+
+    case 'confirm': {
+      const replies: [Reply, string][] = [
+        ['yes', 'Yes'],
+        ['no', 'No'],
+        ['unsure', 'Not sure'],
+      ]
+      return (
+        <div className="space-y-5">
+          <ScreenTitle>It looks like you may have {topic.wrongDid}</ScreenTitle>
+          <p>
+            You answered <strong>{given('twin')}</strong>. Is that what you did?
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {replies.map(([reply, label]) => (
+              <button key={reply} className="button button-plain min-w-24" onClick={() => send({ type: 'confirm', reply })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    case 'calculation':
+      return (
+        <>
+          <ScreenTitle>What calculation did you do?</ScreenTitle>
+          <p className="mt-3">
+            You got <strong>{given('twin')}</strong> for “{twin.short}”.
+          </p>
+          <div className="panel mt-5">
+            <TextForm
+              label="Type the calculation you did"
+              submit="Next"
+              onSubmit={(text) => send({ type: 'calculation', text })}
+              skip="Skip"
+              onSkip={() => send({ type: 'calculation', text: '' })}
+            />
+          </div>
+        </>
+      )
+
+    case 'broke':
+      return <BreakScreen state={state} send={send} />
+
+    case 'explain': {
+      const gotBackup = state.answers.backup?.outcome === 'correct'
+      const shown = gotBackup ? twin : backup
+      return (
+        <div className="space-y-6">
+          <ScreenTitle>{gotBackup ? 'That one is correct' : 'Here is how this one works'}</ScreenTitle>
+          <p>
+            {gotBackup && <>{given('backup')} is right. Let’s go back to the one before. </>}
+            For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct answer is{' '}
+            <strong>{show(shown.correct) + topic.suffix}</strong>.
+          </p>
+          <Explanation topic={topic} question={shown} title="A rule that holds" />
+          {next('Try it on one last question')}
+        </div>
+      )
+    }
+
+    default:
+      return <Summary state={state} open={open} restart={restart} />
+  }
+}
