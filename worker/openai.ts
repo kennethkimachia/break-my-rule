@@ -4,8 +4,14 @@ const URL = 'https://api.openai.com/v1/responses'
 const MODEL = 'gpt-6-luna'
 const TIMEOUT_MS = 8000
 
-export interface Ask<T> {
+export interface Ai {
   key: string | undefined
+  /** Asked just before each call. False means the limits or the daily budget have run out. */
+  allowed: () => Promise<boolean>
+}
+
+export interface Ask<T> {
+  ai: Ai
   name: string
   instructions: string
   /** Sent as JSON. Anything a student typed belongs here, never in the instructions. */
@@ -24,15 +30,17 @@ interface ResponseBody {
 
 /**
  * Returns the model's checked reply, or null if anything at all goes wrong:
- * no key, timeout, refusal, cut-off output or a reply that fails its check.
+ * no key, no budget left, timeout, refusal, cut-off output or a reply that fails its check.
  * Callers then use their written fallback.
  */
 export async function ask<T>(request: Ask<T>): Promise<T | null> {
-  if (!request.key) return null
+  const { key, allowed } = request.ai
+  if (!key) return null
   try {
+    if (!(await allowed())) return null
     const response = await fetch(URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${request.key}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       body: JSON.stringify({
         model: MODEL,

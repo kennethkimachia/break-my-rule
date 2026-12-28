@@ -2,7 +2,7 @@ import type { CoachRequest, CoachResponse } from '../shared/api'
 import { MAX_COACH_TURNS } from '../shared/flow'
 import { TOPICS } from '../shared/topics'
 import { isObject } from './input'
-import { ask } from './openai'
+import { ask, type Ai } from './openai'
 
 const INSTRUCTIONS = `You are a friendly maths coach for students aged 13 to 20. A student's rule gave the right answer to one question and the wrong answer to a very similar one. You help them work out why, one short question at a time.
 
@@ -48,7 +48,7 @@ export function acceptMove(value: unknown): Move | null {
   return null
 }
 
-export async function coach(request: CoachRequest, key: string | undefined): Promise<CoachResponse> {
+export async function coach(request: CoachRequest, ai: Ai): Promise<CoachResponse> {
   // Three questions is the limit, and the student has answered this many.
   if (request.turns.length >= MAX_COACH_TURNS) return { source: 'fallback' }
 
@@ -57,7 +57,7 @@ export async function coach(request: CoachRequest, key: string | undefined): Pro
   const broke = topic.questions[request.brokeOn]
   const formula = (tex?: string) => (tex ? ` ${tex}` : '')
   const reply = await ask<Move>({
-    key,
+    ai,
     name: 'coach_move',
     instructions: INSTRUCTIONS,
     effort: 'none',

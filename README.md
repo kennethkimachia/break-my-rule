@@ -107,6 +107,7 @@ Model: `gpt-6-luna` through the OpenAI Responses API with structured outputs. Ev
 | `shared/formula.ts` | The formula parser. No `eval` or `Function` |
 | `shared/api.ts` | The messages the browser and the Worker send each other |
 | `worker/` | The Hono API on Cloudflare Workers, with one file for each AI job |
+| `worker/guard.ts`, `worker/budget.ts` | Who may use the AI routes, and the daily AI budget |
 | `src/` | The React app, with shadcn components. KaTeX runs at build time for the fixed questions. Only practice questions download it |
 | `src/followups.ts` | The only place the explanation matcher's label is used |
 | `tests/` | Vitest tests |
@@ -141,7 +142,7 @@ For a few seconds after a deploy, some requests can still reach the old version.
 
 ## API
 
-The AI routes take JSON by `POST` and only accept requests from the app's own pages. If AI is off, slow or gives a bad reply, they return `{ "source": "fallback" }` and the app uses its written text.
+The AI routes take JSON by `POST` and turn away browser requests from other websites. If AI is off, slow, over its limits or gives a bad reply, they return `{ "source": "fallback" }` and the app uses its written text.
 
 | Route | Sends | Returns |
 | --- | --- | --- |
@@ -150,7 +151,7 @@ The AI routes take JSON by `POST` and only accept requests from the app's own pa
 | `/api/investigate` | Topic, method, and the answers to the first question and the twin | `formula` |
 | `/api/health` (`GET`) | Nothing | `ok`, and `ai`, which is true when a key is set |
 
-Errors: `400` for bad input, `403` for requests from another site, `413` for more than 8 KB, `429` for too many requests.
+Errors: `400` for bad input, `403` for requests from another site, `413` for more than 8 KB, `415` for anything but JSON, `429` for too many requests.
 
 ## Tests
 
@@ -160,7 +161,7 @@ npm run live-check   # walks nine student paths through the live site in Chrome
 npm run live-check -- http://localhost:8787 --ai   # local site, plus the AI rule investigator
 ```
 
-The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They check every practice question for each topic against the rules above, and at least 200 per topic in the random order students meet them. They also check that no wrong answer leaves a student without a next question, that a refresh at any step keeps their place, and that progress saved by an older version doesn't crash the app. The rest cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules.
+The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They check every practice question for each topic against the rules above, and at least 200 per topic in the random order students meet them. They also check that no wrong answer leaves a student without a next question, that a refresh at any step keeps their place, and that progress saved by an older version doesn't crash the app. The rest cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules. The security tests cover requests from other sites, dodging the limits, and overspending the budget.
 
 ## What testing changed
 
@@ -180,18 +181,21 @@ To let the rule investigator work on it, fill in `names` and `named` with the qu
 
 ## Privacy and safety
 
-- No accounts, database or analytics. Progress stays in the browser.
+- No accounts or analytics. Progress stays in the browser.
 - The student's method, replies and, for the investigator, their answers are sent to OpenAI with `store: false`. The app does not store or log them. Every box for a written answer asks students not to type personal details.
 - Student text is length-limited, sent to the model as data, and never rendered as HTML.
-- The browser sends only ids and the student's own input. The Worker looks up questions and solutions itself.
-- AI routes are rate-limited per visitor and overall.
+- The browser sends only ids, the student's own input and the coach's earlier questions, all treated as untrusted. The Worker looks up questions and solutions itself.
+- AI routes are rate-limited per visitor and overall. An IPv6 block counts as one visitor.
+- AI has a daily budget of about $0.50 in total and $0.10 per visitor, reset at midnight UTC. It is checked before every call, and the app uses its written text once it runs out. To count visitors, the app stores a scrambled form of each address, which can't be linked from one day to the next, and wipes it at reset.
+- A strict content security policy blocks scripts from anywhere else, and no other site can put the app in a frame.
 
 ## Limits
 
 - Each topic looks for one common wrong rule. The investigator covers averages, powers, speed and spam only.
 - Three or four questions check a method. They don't measure what a student knows.
 - A formula can match both answers by coincidence, so it is only offered as a possibility.
-- Cloudflare's rate limits are approximate. A spending limit on the OpenAI project is the real cost cap.
+- A script can pretend to be the app's own page, so the limits and the daily budget are what protect the bill. Someone with many addresses could still use up a day's AI budget, which leaves students with the written text until midnight UTC. Keep a spending limit on the OpenAI project as well.
+- A flood of requests to `/api/` still counts as Worker requests, even when they are turned away. Cloudflare can cap that with an account spending limit, and `wrangler.jsonc` caps the CPU time of each request (Workers Paid only, so remove `limits` on the free plan).
 - English only.
 
 ## How AI helped build this

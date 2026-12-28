@@ -1,23 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import app, { type Env } from '../worker/index'
 import { acceptMove } from '../worker/coach'
+import { deny, env, get, post as send } from './server'
 
-const page = { fetch: async () => new Response('page') } as unknown as Fetcher
-const allow = { limit: async () => ({ success: true }) } as unknown as RateLimit
-const deny = { limit: async () => ({ success: false }) } as unknown as RateLimit
-const env = (extra: Partial<Env> = {}): Env => ({
-  ASSETS: page,
-  PER_VISITOR: allow,
-  EVERYONE: allow,
-  OPENAI_API_KEY: 'test-key',
-  ...extra,
-})
-const post = (body: unknown, bindings = env(), headers: Record<string, string> = {}) =>
-  app.request(
-    '/api/coach',
-    { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers },
-    bindings,
-  )
+const post = (body: unknown, bindings = env()) => send('/api/coach', body, bindings)
 const good = {
   topicId: 'averages',
   brokeOn: 'twin',
@@ -107,16 +92,13 @@ describe('coach route', () => {
     expect((await post(body)).status).toBe(400)
   })
 
-  it('limits size, rate and other sites', async () => {
+  it('limits size and rate', async () => {
     expect((await post({ ...good, extra: 'a'.repeat(9000) })).status).toBe(413)
     expect((await post(good, env({ PER_VISITOR: deny }))).status).toBe(429)
-    expect((await post(good, env({ EVERYONE: deny }))).status).toBe(429)
-    expect((await post(good, env(), { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
   })
 })
 
 describe('pages and files', () => {
-  const get = (path: string) => app.request(path, {}, env())
   it.each(['/about', '/topic/spam', '/anything'])('serves the app at %s', async (path) => {
     expect(await (await get(path)).text()).toBe('page')
   })

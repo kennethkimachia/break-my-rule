@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reduce, start, type FlowEvent } from '../shared/flow'
-import app, { type Env } from '../worker/index'
+import { post as send } from './server'
 
-const page = { fetch: async () => new Response('page') } as unknown as Fetcher
-const allow = { limit: async () => ({ success: true }) } as unknown as RateLimit
-const env: Env = { ASSETS: page, PER_VISITOR: allow, EVERYONE: allow, OPENAI_API_KEY: 'test-key' }
-const post = (body: unknown) => app.request('/api/investigate', { method: 'POST', body: JSON.stringify(body) }, env)
+const post = (body: unknown) => send('/api/investigate', body)
 const mockFormulas = (...formulas: unknown[]) => {
   const text = JSON.stringify({ formulas })
   const body = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] }

@@ -3,7 +3,7 @@ import { classify } from '../shared/answers'
 import { MAX_FORMULA_LENGTH, evidenceFor, explains, parseFormula } from '../shared/formula'
 import { TOPICS } from '../shared/topics'
 import { isObject } from './input'
-import { ask } from './openai'
+import { ask, type Ai } from './openai'
 
 const MAX_FORMULAS = 6
 
@@ -30,10 +30,7 @@ const SCHEMA = {
 }
 
 /** AI proposes formulas. Code keeps the first one that gives both of the student's answers. */
-export async function investigate(
-  request: InvestigateRequest,
-  key: string | undefined,
-): Promise<InvestigateResponse | null> {
+export async function investigate(request: InvestigateRequest, ai: Ai): Promise<InvestigateResponse | null> {
   const topic = TOPICS[request.topicId]
   const { first, twin } = topic.questions
   const names = Object.keys(topic.names)
@@ -43,7 +40,7 @@ export async function investigate(
 
   const evidence = evidenceFor(topic, request.first, request.twin)
   const formula = await ask<string>({
-    key,
+    ai,
     name: 'possible_rules',
     instructions: INSTRUCTIONS,
     effort: 'low',

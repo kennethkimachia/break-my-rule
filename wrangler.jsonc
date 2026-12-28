@@ -9,11 +9,18 @@
     { "name": "PER_VISITOR", "namespace_id": "7281931", "simple": { "limit": 90, "period": 60 } },
     { "name": "EVERYONE", "namespace_id": "7281932", "simple": { "limit": 300, "period": 60 } }
   ],
+  // Requests need a few milliseconds. The default allows 30 seconds, which an attacker could run up.
+  // Workers Paid only: remove this to deploy on the free plan.
+  "limits": { "cpu_ms": 100 },
+  // Holds the daily AI budget.
+  "durable_objects": { "bindings": [{ "name": "AI_BUDGET", "class_name": "AiBudget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AiBudget"] }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The Worker answers for missing files, so a missing script or style is a real 404.
-    "not_found_handling": "none",
-    "run_worker_first": ["/api/*"]
+    // Opening any page of the app is answered without running the Worker. Do not add
+    // "run_worker_first": it turns that off. Other requests for missing files still
+    // reach the Worker, so a missing script or style is a real 404.
+    "not_found_handling": "single-page-application"
   }
 }

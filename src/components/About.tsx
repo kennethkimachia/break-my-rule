@@ -63,7 +63,8 @@ export function About({ onClear }: { onClear: () => void }) {
         <p>There are no accounts. Your progress is saved only in this browser, and you can clear it here.</p>
         <p>
           For the AI jobs above, your method, your replies and sometimes your answers are sent to OpenAI. This app does
-          not store or log them. Please don’t type your name or personal details.
+          not store or log them. To share out a daily limit on AI fairly, it keeps a scrambled form of your network
+          address with a count, and wipes both at midnight UTC. Please don’t type your name or personal details.
         </p>
         <Button
           variant="outline"

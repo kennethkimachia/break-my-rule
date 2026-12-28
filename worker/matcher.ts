@@ -2,7 +2,7 @@ import type { MatchRequest, MatchResponse } from '../shared/api'
 import { isVague, type MatchLabel } from '../shared/flow'
 import { TOPICS } from '../shared/topics'
 import { isObject } from './input'
-import { ask } from './openai'
+import { ask, type Ai } from './openai'
 
 const LABELS: readonly MatchLabel[] = ['correct_rule', 'wrong_rule', 'other', 'unclear']
 
@@ -31,12 +31,12 @@ export function acceptLabel(value: unknown): MatchLabel | null {
 }
 
 /** The result only ever changes the wording of a follow-up. Code decides everything else. */
-export async function match(request: MatchRequest, key: string | undefined): Promise<MatchResponse> {
+export async function match(request: MatchRequest, ai: Ai): Promise<MatchResponse> {
   if (isVague(request.method)) return { source: 'fallback' }
   const topic = TOPICS[request.topicId]
   const { first } = topic.questions
   const label = await ask<MatchLabel>({
-    key,
+    ai,
     name: 'method_label',
     instructions: INSTRUCTIONS,
     effort: 'none',
