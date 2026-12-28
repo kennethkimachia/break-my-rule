@@ -10,13 +10,17 @@ Built for ConstructEd 2026 by Kenneth Kimachia.
 | --- | --- | --- |
 | ![A second question about a spam filter, with different numbers](docs/twin.png) | ![The student's own words on a snapped ruler, above the question where the rule worked and the one where it broke](docs/rule-broke.png) | ![A formula suggested by AI, shown giving both of the student's answers](docs/unlisted-rule.png) |
 
-**Contents:** [The problem](#the-problem) · [How it works](#how-it-works) · [The questions](#the-questions) · [AI proposes, code checks](#ai-proposes-code-checks) · [Code map](#code-map) · [Setup](#setup) · [Deploy](#deploy) · [API](#api) · [Tests](#tests) · [Add a topic](#add-a-topic) · [Privacy and safety](#privacy-and-safety) · [Limits](#limits)
+**Contents:** [The problem](#the-problem) · [How it works](#how-it-works) · [The questions](#the-questions) · [AI proposes, code checks](#ai-proposes-code-checks) · [Code map](#code-map) · [Setup](#setup) · [Deploy](#deploy) · [API](#api) · [Tests](#tests) · [What testing changed](#what-testing-changed) · [Add a topic](#add-a-topic) · [Privacy and safety](#privacy-and-safety) · [Limits](#limits) · [How AI helped build this](#how-ai-helped-build-this)
 
 ## The problem
 
 Two classes of 20 students average 60 and 80. What is the average for everyone? Averaging the averages gives 70, which is correct. Now make the classes 10 and 30. The same rule still gives 70, but the answer is 75.
 
 A student who only sees the first question is marked right and keeps the wrong rule.
+
+Researchers call this the [correct answer trap](https://arxiv.org/abs/2605.23925). In their data, about 2% of responses were right answers with flawed reasoning, and 71% of those came from just two questions. The choice of question can hide the misunderstanding.
+
+AI struggles to spot it from a student's explanation. In [a related study](https://arxiv.org/abs/2606.23205), one model caught 84% of cases but raised about eight false alarms for each real one. So this app doesn't try to judge the explanation. It gives everyone a second question where the wrong rule fails.
 
 ## How it works
 
@@ -92,8 +96,6 @@ AI never marks an answer, never decides whether a student understands, and never
 
 Model: `gpt-6-luna` through the OpenAI Responses API with structured outputs. Every call has an 8-second limit and a written fallback, so the app works fully without a key.
 
-AI tools are used to help work out which rule a student may have used.
-
 ## Code map
 
 | Path | What it holds |
@@ -160,6 +162,13 @@ npm run live-check -- http://localhost:8787 --ai   # local site, plus the AI rul
 
 The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They check every practice question for each topic against the rules above, and at least 200 per topic in the random order students meet them. They also check that no wrong answer leaves a student without a next question, that a refresh at any step keeps their place, and that progress saved by an older version doesn't crash the app. The rest cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules.
 
+## What testing changed
+
+I'm a student, and I tested the idea and the live site myself. Two things changed as a result:
+
+- **The method list went.** The first design asked students to pick their method from a list. The list told me how the question should be solved, so students now use their own words.
+- **Wrong answers stopped being a dead end.** The first version showed the answer and suggested another topic. Now a wrong answer leads to worked steps, then new questions.
+
 ## Add a topic
 
 1. In `shared/topics.ts`, add an id to `TOPIC_IDS` and describe the topic with `defineTopic`. Give it inputs for all four questions, a `correct` function, a `wrong` function and the wording. For practice, add `candidates` (sensible inputs to choose from), `identity` (the same for two questions that are really one) and `decimals` (how many places a tidy answer may have).
@@ -183,4 +192,8 @@ To let the rule investigator work on it, fill in `names` and `named` with the qu
 - Three or four questions check a method. They don't measure what a student knows.
 - A formula can match both answers by coincidence, so it is only offered as a possibility.
 - Cloudflare's rate limits are approximate. A spending limit on the OpenAI project is the real cost cap.
-- It has not been tested with students yet. English only.
+- English only.
+
+## How AI helped build this
+
+I used AI tools to help with research, planning, coding and drafting. This is separate from the AI inside the app, described in [AI proposes, code checks](#ai-proposes-code-checks).
