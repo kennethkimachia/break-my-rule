@@ -1,11 +1,12 @@
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { classify } from '../../shared/answers'
 import { currentQuestion, missedFirst, reduce, type FlowState } from '../../shared/flow'
 import { headline, story } from '../../shared/story'
 import type { TopicId } from '../../shared/topics'
 import { Flow } from '../../src/components/Flow'
 import { load } from '../../src/storage'
-import { choices, everyStep } from '../walk'
+import { choices, everyStep, practiceSteps } from '../walk'
 
 const nothing = () => {}
 export const render = (state: FlowState) =>
@@ -47,7 +48,12 @@ export function testEveryScreen(id: TopicId) {
   beforeAll(() => vi.stubGlobal('location', { pathname: '/' }))
   afterEach(() => vi.unstubAllGlobals())
   describe(`every screen in ${id}`, () => {
-    const steps = everyStep(id)
+    const main = everyStep(id)
+    // Practice after a right and a wrong last answer. The steps before make no difference to it.
+    const ending = (outcome: string) =>
+      main.find((s) => s.to.stage === 'summary' && s.to.answers.final?.outcome === outcome)!.to
+    const practice = ['correct', 'other'].flatMap((outcome) => practiceSteps(id, ending(outcome)))
+    const steps = [...main, ...practice]
     const states = [...new Map(steps.map((s) => [JSON.stringify(s.to), s.to])).values()]
 
     it('no wrong answer leaves the student without a next question', () => {
@@ -55,11 +61,11 @@ export function testEveryScreen(id: TopicId) {
       const leads = leadsToQuestion()
       for (const { from, event, to } of steps) {
         const asked = event.type === 'answer' ? currentQuestion(from) : null
-        if (!asked || to.answers[asked.id]?.outcome === 'correct' || from.stage === 'final') continue
+        if (!asked || event.type !== 'answer' || classify(asked, event.value) === 'correct') continue
         covered.add(from.stage)
         expect(leads(to), `after a wrong answer at ${from.stage}`).toBe(true)
       }
-      expect([...covered].sort()).toEqual(['backup', 'first', 'first_retry', 'twin'])
+      expect([...covered].sort()).toEqual(['backup', 'final', 'first', 'first_retry', 'practice', 'twin'])
     })
 
     it('shows every screen with a way forward', () => {
@@ -70,6 +76,34 @@ export function testEveryScreen(id: TopicId) {
         expect(html, state.stage).toMatch(/<h1/)
         expect(html, state.stage).toMatch(/<button/)
         expect(html).not.toMatch(/undefined|NaN|\[object/)
+      }
+    })
+
+    it('shows the steps and offers another question after a wrong last answer', () => {
+      for (const outcome of ['wrong_rule', 'other']) {
+        const html = render(ending(outcome))
+        expect(html).toContain('How the last one works')
+        expect(html.indexOf('Try another one')).toBeGreaterThan(html.indexOf('How the last one works'))
+        expect(html.indexOf('Try another one')).toBeLessThan(html.indexOf('What happened'))
+      }
+    })
+
+    it('offers optional practice after a correct last answer', () => {
+      const html = render(ending('correct'))
+      expect(html).toContain('It is optional')
+      expect(html).toContain('Try another one')
+      expect(html).not.toContain('How the last one works')
+    })
+
+    it('shows steps after a missed practice question, and always offers another', () => {
+      const done = practice.map((s) => s.to).filter((s) => s.stage === 'practice_done')
+      expect(done).toHaveLength(6)
+      for (const state of done) {
+        const html = render(state)
+        const right = state.practice!.at(-1)!.given!.outcome === 'correct'
+        expect(html.includes('Step by step')).toBe(!right)
+        expect(html).toContain('Try another one')
+        expect(html).toContain('Finish')
       }
     })
 

@@ -23,6 +23,10 @@ export function About({ onClear }: { onClear: () => void }) {
           You answer a question where a common wrong rule happens to work. Then you get its twin, where that rule fails.
           If your rule breaks, you see your own words beside the result, work out why, and try once more.
         </p>
+        <p>
+          No wrong answer ends a topic. You always get worked steps or another question, and you can keep practising
+          with new numbers at the end.
+        </p>
         <p>Every answer is checked by ordinary code that works out both the correct rule and the wrong one.</p>
       </section>
 

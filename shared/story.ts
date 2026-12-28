@@ -3,6 +3,9 @@ import { missedFirst, resultOf, type FlowState } from './flow'
 /** What happened, said plainly. Never calls it a failure and never claims mastery. */
 export function headline(state: FlowState): string {
   const finalCorrect = state.answers.final?.outcome === 'correct'
+  if (!finalCorrect && state.practice?.at(-1)?.given?.outcome === 'correct') {
+    return 'You missed the last question, then got a new one right'
+  }
   const smooth = !missedFirst(state) && !state.firstTry
   switch (resultOf(state)) {
     case 'held':
@@ -17,7 +20,23 @@ export function headline(state: FlowState): string {
   }
 }
 
+function practiceLine(state: FlowState): string {
+  const done = (state.practice ?? []).filter((p) => p.given)
+  if (done.length === 0) return ''
+  const right = done.filter((p) => p.given?.outcome === 'correct').length
+  const none = right === 0
+  if (done.length === 1)
+    return ` You then tried a practice question${none ? ', which didn’t work out' : ' and got it'}.`
+  const tried = ` You then tried ${done.length} practice questions`
+  if (none) return `${tried}, but they didn’t work out this time.`
+  return `${tried} and got ${right < done.length ? right : right === 2 ? 'both' : 'them all'} right.`
+}
+
 export function story(state: FlowState): string {
+  return mainStory(state) + practiceLine(state)
+}
+
+function mainStory(state: FlowState): string {
   const finalCorrect = state.answers.final?.outcome === 'correct'
   const missed = missedFirst(state)
   const opening = missed
@@ -43,6 +62,6 @@ export function story(state: FlowState): string {
       }
       return finalCorrect
         ? `${opening}. The next two didn’t work out, then you got the last one.`
-        : `${opening}. The questions after it didn’t work out this time. The steps below show how the last one works.`
+        : `${opening}. The questions after it didn’t work out this time.`
   }
 }

@@ -20,7 +20,7 @@ import { Explanation } from './Explanation'
 import { Idea } from './Idea'
 import { Link } from '../router'
 import { ProgressRuler } from './ProgressRuler'
-import { Summary } from './Summary'
+import { PracticeButton, Summary } from './Summary'
 import { AnswerForm, Maths, ScreenTitle, TextForm } from './ui'
 
 interface FlowProps {
@@ -38,7 +38,7 @@ export function Flow(props: FlowProps) {
       <p className="mb-2 text-base">
         <strong>{topic.title}</strong> <span className="text-soft">({topic.level})</span>
       </p>
-      <ProgressRuler at={progress(state.stage)} done={state.stage === 'summary'} />
+      <ProgressRuler at={progress(state.stage)} done={['summary', 'practice', 'practice_done'].includes(state.stage)} />
       <div className="mt-7" key={state.stage}>
         <Screen {...props} topic={topic} />
       </div>
@@ -51,6 +51,7 @@ const TITLES = {
   twin: 'Now try its twin',
   backup: 'Let’s check with another one',
   final: 'One last question',
+  practice: 'Practice with new numbers',
 }
 
 interface QuestionScreenProps {
@@ -70,7 +71,7 @@ function QuestionScreen({ title, lead, question, topic, onAnswer, children }: Qu
       <Card className="mt-5">
         <CardContent>
           <p className="text-xl leading-relaxed">{question.prompt}</p>
-          {question.tex && <Maths tex={question.tex} className="mt-3 text-2xl" />}
+          {question.tex && <Maths tex={question.tex} plain={question.short} className="mt-3 text-2xl" />}
           <AnswerForm topic={topic} onAnswer={onAnswer} />
         </CardContent>
       </Card>
@@ -105,6 +106,21 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
         >
           <Button variant="outline" className="mt-5" onClick={() => send({ type: 'show_how' })}>
             Show me how
+          </Button>
+        </QuestionScreen>
+      )
+    }
+    if (question.id === 'practice') {
+      return (
+        <QuestionScreen
+          title={TITLES.practice}
+          lead="This one is optional. Stop whenever you like."
+          question={question}
+          topic={topic}
+          onAnswer={onAnswer}
+        >
+          <Button variant="outline" className="mt-5" onClick={() => send({ type: 'next' })}>
+            Stop practising
           </Button>
         </QuestionScreen>
       )
@@ -286,7 +302,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
             For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct
             answer is <strong>{show(shown.correct) + topic.suffix}</strong>.
             {state.answers[shown.id as 'twin' | 'backup']?.outcome === 'wrong_rule' && (
-              <> That is what you get if you {topic.wrongDo}.</>
+              <> Your answer is what you get if you {topic.wrongDo}.</>
             )}
           </p>
           {state.calculation && (
@@ -302,7 +318,37 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
       )
     }
 
+    case 'practice_done': {
+      const last = state.practice?.at(-1)
+      const asked = topic.practice(last?.key ?? '')
+      if (!last?.given || !asked) return <Summary state={state} send={send} open={open} restart={restart} />
+      const right = last.given.outcome === 'correct'
+      return (
+        <div className="space-y-6">
+          <ScreenTitle>{right ? 'That one is correct' : 'Let’s look at the steps'}</ScreenTitle>
+          <p>
+            For “{asked.short}”, you answered <strong>{show(last.given.value) + topic.suffix}</strong>
+            {right ? (
+              ', and that is right.'
+            ) : (
+              <>
+                . The correct answer is <strong>{show(asked.correct) + topic.suffix}</strong>.
+                {last.given.outcome === 'wrong_rule' && <> Your answer is what you get if you {topic.wrongDo}.</>}
+              </>
+            )}
+          </p>
+          {!right && <Explanation topic={topic} question={asked} title="Step by step" />}
+          <div className="flex flex-wrap gap-3">
+            <PracticeButton state={state} send={send} />
+            <Button variant="outline" onClick={() => send({ type: 'next' })}>
+              Finish
+            </Button>
+          </div>
+        </div>
+      )
+    }
+
     default:
-      return <Summary state={state} open={open} restart={restart} />
+      return <Summary state={state} send={send} open={open} restart={restart} />
   }
 }

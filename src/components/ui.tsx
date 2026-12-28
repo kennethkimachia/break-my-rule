@@ -22,10 +22,23 @@ export function ScreenTitle({ children }: { children: ReactNode }) {
   )
 }
 
-/** Maths rendered by KaTeX at build time. Only ever shows our own formulas. */
-export function Maths({ tex, className = '' }: { tex: string; className?: string }) {
-  const html = maths[tex]
-  if (!html) return <p className={className}>{tex}</p>
+/**
+ * Our own formulas, never student text. The fixed ones were rendered at build
+ * time. Practice ones load KaTeX when first needed, with plain text until then.
+ */
+export function Maths({ tex, plain, className = '' }: { tex: string; plain?: string; className?: string }) {
+  const [html, setHtml] = useState(maths[tex])
+  useEffect(() => {
+    if (maths[tex]) return setHtml(maths[tex])
+    let current = true
+    import('katex')
+      .then(({ default: katex }) => current && setHtml(katex.renderToString(tex, { displayMode: true })))
+      .catch(() => {}) // The plain text says the same thing.
+    return () => {
+      current = false
+    }
+  }, [tex])
+  if (!html) return plain ? <p className={`py-1 text-center ${className}`}>{plain}</p> : null
   return (
     <div className={`overflow-x-auto overflow-y-hidden py-1 ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
   )

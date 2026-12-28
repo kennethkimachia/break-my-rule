@@ -24,6 +24,8 @@ export type Stage =
   | 'explain'
   | 'final'
   | 'summary'
+  | 'practice'
+  | 'practice_done'
 
 export type MatchLabel = 'correct_rule' | 'wrong_rule' | 'other' | 'unclear'
 export type Reply = 'yes' | 'no' | 'unsure'
@@ -31,6 +33,12 @@ export type Reply = 'yes' | 'no' | 'unsure'
 export interface GivenAnswer {
   value: number
   outcome: Outcome
+}
+
+/** One generated question. No answer yet means it is the one on screen. */
+export interface Practice {
+  key: string
+  given?: GivenAnswer
 }
 
 export interface CoachTurn {
@@ -60,6 +68,10 @@ export interface FlowState {
   /** A formula that code has checked against both of the student's answers. */
   idea?: string
   ideaReply?: Reply
+  /** Optional questions after the final one, oldest first. */
+  practice?: Practice[]
+  /** Practice questions this student has met before, so they do not come up again. */
+  seen?: string[]
 }
 
 export type FlowEvent =
@@ -72,6 +84,7 @@ export type FlowEvent =
   | { type: 'coach_question'; question: string }
   | { type: 'show_rule'; note?: string }
   | { type: 'next' }
+  | { type: 'practice'; key: string }
   | { type: 'matched'; method: string; label: MatchLabel }
   | { type: 'idea'; formula: string }
   | { type: 'idea_reply'; reply: Reply }
@@ -79,13 +92,35 @@ export type FlowEvent =
 export const MAX_TEXT_LENGTH = 300
 export const MAX_COACH_TURNS = 3
 
-export function start(topicId: TopicId): FlowState {
-  return { topicId, stage: 'first', answers: {}, method: '', calculation: '', coach: [], ruleShown: false }
+/** A fresh start. Doing a topic again remembers only which practice questions have come up. */
+export function start(topicId: TopicId, before?: FlowState): FlowState {
+  const fresh: FlowState = {
+    topicId,
+    stage: 'first',
+    answers: {},
+    method: '',
+    calculation: '',
+    coach: [],
+    ruleShown: false,
+  }
+  const seen = before ? seenPractice(before) : []
+  return seen.length > 0 ? { ...fresh, seen } : fresh
+}
+
+function seenPractice(state: FlowState): string[] {
+  return [...(state.seen ?? []), ...(state.practice ?? []).map((p) => p.key)]
+}
+
+/** Picks a practice question this student has not seen, or null once they have seen them all. */
+export function nextPractice(state: FlowState, random: () => number = Math.random): string | null {
+  const seen = new Set(seenPractice(state))
+  const left = TOPICS[state.topicId].practiceKeys().filter((key) => !seen.has(key))
+  return left[Math.floor(random() * left.length)] ?? null
 }
 
 /** The question on screen, or null on screens that ask something else. */
 export function currentQuestion(state: FlowState): Question | null {
-  const { questions } = TOPICS[state.topicId]
+  const { questions, practice } = TOPICS[state.topicId]
   switch (state.stage) {
     case 'first_retry':
       return questions.first
@@ -94,6 +129,8 @@ export function currentQuestion(state: FlowState): Question | null {
     case 'backup':
     case 'final':
       return questions[state.stage]
+    case 'practice':
+      return practice(state.practice?.at(-1)?.key ?? '')
     default:
       return null
   }
@@ -143,6 +180,10 @@ function answer(state: FlowState, value: number): FlowState {
   const question = currentQuestion(state)
   if (!question) return state
   const outcome = classify(question, value)
+  if (question.id === 'practice') {
+    const practice = [...(state.practice ?? []).slice(0, -1), { key: question.identity, given: { value, outcome } }]
+    return { ...state, stage: 'practice_done', practice }
+  }
   const next = { ...state, answers: { ...state.answers, [question.id]: { value, outcome } } }
   switch (question.id) {
     case 'first':
@@ -223,7 +264,23 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
       if (state.stage === 'twin_steps') return { ...state, stage: 'backup' }
       if (state.stage === 'held' || state.stage === 'explain') return { ...state, stage: 'final' }
       if (state.stage === 'broke' && state.ruleShown) return { ...state, stage: 'final' }
+      if (state.stage === 'practice_done') return { ...state, stage: 'summary' }
+      // Stopping part way through a practice question. It was seen, but there is no answer to report.
+      if (state.stage === 'practice') {
+        const practice = (state.practice ?? []).filter((p) => p.given)
+        return {
+          ...state,
+          stage: 'summary',
+          practice,
+          seen: seenPractice({ ...state, practice: state.practice?.slice(-1) }),
+        }
+      }
       return state
+
+    case 'practice':
+      if (state.stage !== 'summary' && state.stage !== 'practice_done') return state
+      if (seenPractice(state).includes(event.key) || !TOPICS[state.topicId].practice(event.key)) return state
+      return { ...state, stage: 'practice', practice: [...(state.practice ?? []), { key: event.key }] }
 
     case 'matched':
       // Ignore a late reply about words from an earlier attempt.
@@ -249,6 +306,8 @@ export function progress(stage: Stage): 0 | 1 | 2 | 3 {
       return 1
     case 'final':
     case 'summary':
+    case 'practice':
+    case 'practice_done':
       return 3
     default:
       return 2

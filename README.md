@@ -24,16 +24,23 @@ A student who only sees the first question is marked right and keeps the wrong r
 2. They say how they got it, in one line and in their own words.
 3. They get the twin: a near-identical question where the wrong rule fails.
 4. If the rule breaks, they see their own words beside both results, work out why, and try a final question. If it holds, they go straight to the final question.
+5. Then they can practise with new numbers for as long as they like.
+
+No wrong answer ends a topic. Each one leads to worked steps or another question. A student who misses the first question gets another try, then sees how it works, then goes on to the twin.
 
 ```mermaid
 flowchart TD
-  A["First question"] -->|wrong| B["Explanation, then pick another topic"]
-  A -->|correct| C["How did you get that?"]
+  A["First question"] -->|correct| C["How did you get that?"]
+  A -->|wrong| R["One more try"]
+  R -->|correct| C
+  R -->|wrong, or Show me how| B["How it works"]
   C --> D["The twin"]
-  D -->|correct| E["Your method held up"]
+  B --> D
+  D -->|correct| E["The method held up"]
   D -->|matches the wrong rule| F["Is that what you did?"]
-  D -->|anything else| G["Second twin"]
-  F -->|yes| H["This rule broke here"]
+  D -->|anything else| S["Worked steps, if they missed the first question"]
+  S --> G["Second twin"]
+  F -->|yes| H["Where the rule breaks"]
   F -->|no or not sure| I["What calculation did you do?"]
   I --> G
   G -->|matches the wrong rule| H
@@ -41,10 +48,16 @@ flowchart TD
   E --> K["Final question"]
   H --> K
   J --> K
-  K --> L["Summary"]
+  K --> L["Summary, with worked steps if the last answer was wrong"]
+  L -->|Try another one| P["Practice question"]
+  P --> Q["Result, with worked steps if it was wrong"]
+  Q -->|Try another one| P
+  Q -->|Finish| L
 ```
 
-The twin is given to everyone who gets the first question right, and nothing before it hints at whether their method is sound. A weak explanation is never marked down.
+After a miss on the first question and a twin answer that fits no rule, the second twin leads to the final question whatever the result, with worked steps first if it was wrong.
+
+Everyone gets the twin, and nothing before it hints at whether their method is sound. A weak explanation is never marked down.
 
 ## The questions
 
@@ -60,6 +73,12 @@ Each cell shows the correct answer, then the wrong rule's answer. They match on 
 | The spam filter | College | The filter's accuracy is the answer | 90 / 90 | 50 / 90 | 50 / 80 | 75 / 90 |
 
 The app works out both numbers from each question's inputs. They are not stored.
+
+### Practice questions
+
+After the final question, the app makes new questions from the same rules. It keeps one only if the correct answer is tidy (a whole number, or one decimal place for areas), the correct and wrong rules disagree, and it isn't one of the four questions above. A question doesn't come up twice for the same student, even if they do the topic again, unless they clear their progress.
+
+There are between 56 and 905 practice questions, depending on the topic.
 
 ## AI proposes, code checks
 
@@ -82,10 +101,11 @@ AI tools are used to help work out which rule a student may have used.
 | `shared/topics.ts` | The questions, with a correct and a wrong rule for each topic. Answers are computed, not stored |
 | `shared/answers.ts` | Reads what a student typed (`75`, `75.0`, `75%`) and classifies it |
 | `shared/flow.ts` | The whole student flow as a pure state machine |
+| `shared/story.ts` | The summary's description of what happened |
 | `shared/formula.ts` | The formula parser. No `eval` or `Function` |
 | `shared/api.ts` | The messages the browser and the Worker send each other |
 | `worker/` | The Hono API on Cloudflare Workers, with one file for each AI job |
-| `src/` | The React app, with shadcn components. KaTeX runs at build time, so students don't download it |
+| `src/` | The React app, with shadcn components. KaTeX runs at build time for the fixed questions. Only practice questions download it |
 | `src/followups.ts` | The only place the explanation matcher's label is used |
 | `tests/` | Vitest tests |
 | `scripts/` | The all-in-one check and the live browser check |
@@ -134,18 +154,18 @@ Errors: `400` for bad input, `403` for requests from another site, `413` for mor
 
 ```bash
 npm run check        # type-checks, tests and build, at the same time
-npm run live-check   # walks three student paths through the live site in Chrome
+npm run live-check   # walks eight student paths through the live site in Chrome
 npm run live-check -- http://localhost:8787 --ai   # local site, plus the AI rule investigator
 ```
 
-The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They also cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules.
+The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They check every practice question for each topic against the rules above, and at least 200 per topic in the random order students meet them. They also check that no wrong answer leaves a student without a next question, that a refresh at any step keeps their place, and that progress saved by an older version doesn't crash the app. The rest cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules.
 
 ## Add a topic
 
-1. In `shared/topics.ts`, add an id to `TOPIC_IDS` and describe the topic with `defineTopic`. Give it inputs for all four questions, a `correct` function, a `wrong` function and the wording.
+1. In `shared/topics.ts`, add an id to `TOPIC_IDS` and describe the topic with `defineTopic`. Give it inputs for all four questions, a `correct` function, a `wrong` function and the wording. For practice, add `candidates` (sensible inputs to choose from), `identity` (the same for two questions that are really one) and `decimals` (how many places a tidy answer may have).
 2. Add it to `TOPICS` in the same file.
-3. Add its expected answers to the table in `tests/topics.test.ts`.
-4. Run `npm run check`. It fails if the rules differ on the first question or agree on any other.
+3. Add its expected answers to the table in `tests/topics.test.ts`, its decimal places to `tests/practice.test.ts`, and a file for it in `tests/screens/`.
+4. Run `npm run check`. It fails if the rules differ on the first question or agree on any other, or if there are fewer than 50 practice questions.
 
 To let the rule investigator work on it, fill in `names` and `named` with the question's inputs. Leave them empty to switch it off.
 

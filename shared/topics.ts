@@ -1,3 +1,5 @@
+import { sameNumber } from './answers.ts'
+
 /**
  * The rule engine: every topic holds the inputs of its questions plus two
  * functions, the correct rule and a common wrong rule. Answers are always
@@ -18,13 +20,15 @@ export interface BarPart {
 
 export type Picture =
   | { kind: 'bar'; caption: string; parts: BarPart[] }
-  | { kind: 'faces'; caption: string; a: number[]; b: number[]; aLabel: string; bLabel: string }
+  | { kind: 'faces'; caption: string; count: number; a: number[]; b: number[]; aLabel: string; bLabel: string }
   | { kind: 'line'; caption: string; slope: number; intercept: number; from: number; to: number }
 
 /** A question with everything computed, ready to show or to send to the coach. */
 export interface Question {
   topicId: TopicId
-  id: QuestionId
+  id: QuestionId | 'practice'
+  /** The same for two questions that are really one, such as with the two classes swapped. */
+  identity: string
   prompt: string
   /** Optional maths shown under the prompt, as TeX. */
   tex?: string
@@ -69,27 +73,80 @@ interface TopicSpec<I> {
   inputs: Record<QuestionId, I>
   correct(i: I): number
   wrong(i: I): number
-  build(i: I): Omit<Question, 'topicId' | 'id' | 'correct' | 'wrong'>
+  build(i: I): Omit<Question, 'topicId' | 'id' | 'identity' | 'correct' | 'wrong'>
+  identity(i: I): string
+  /** Sensible numbers for practice questions. The engine keeps only those that pass its checks. */
+  candidates(): Iterable<I>
+  /** How many decimal places a tidy answer may have. */
+  decimals: number
 }
 
-export interface Topic extends Omit<TopicSpec<never>, 'inputs' | 'correct' | 'wrong' | 'build'> {
+export interface Topic extends Omit<
+  TopicSpec<never>,
+  'inputs' | 'correct' | 'wrong' | 'build' | 'identity' | 'candidates' | 'decimals'
+> {
   questions: Record<QuestionId, Question>
+  /** The identity of every practice question. None is the same as one of the four fixed questions. */
+  practiceKeys(): string[]
+  /** A practice question by its identity, or null if there is no such question. */
+  practice(key: string): Question | null
+}
+
+function isTidy(n: number, decimals: number): boolean {
+  const scaled = n * 10 ** decimals
+  return Number.isFinite(n) && Math.abs(scaled - Math.round(scaled)) < 1e-9
 }
 
 function defineTopic<I>(spec: TopicSpec<I>): Topic {
-  const { inputs, correct, wrong, build, ...rest } = spec
-  const make = (id: QuestionId): Question => ({
+  const { inputs, correct, wrong, build, identity, candidates, decimals, ...rest } = spec
+  const make = (id: Question['id'], i: I): Question => ({
     topicId: spec.id,
     id,
-    correct: correct(inputs[id]),
-    wrong: wrong(inputs[id]),
-    ...build(inputs[id]),
+    identity: identity(i),
+    correct: correct(i),
+    wrong: wrong(i),
+    ...build(i),
   })
+  const questions = {
+    first: make('first', inputs.first),
+    twin: make('twin', inputs.twin),
+    backup: make('backup', inputs.backup),
+    final: make('final', inputs.final),
+  }
+
+  // Worked out once, the first time a student asks for practice.
+  let pool: Map<string, I> | undefined
+  const practicePool = () => {
+    if (pool) return pool
+    pool = new Map()
+    const fixed = new Set(QUESTION_IDS.map((id) => questions[id].identity))
+    for (const i of candidates()) {
+      const right = correct(i)
+      const trap = wrong(i)
+      if (!isTidy(right, decimals) || !isTidy(trap, 1) || sameNumber(right, trap)) continue
+      const key = identity(i)
+      if (!fixed.has(key) && !pool.has(key)) pool.set(key, i)
+    }
+    return pool
+  }
+
   return {
     ...rest,
-    questions: { first: make('first'), twin: make('twin'), backup: make('backup'), final: make('final') },
+    questions,
+    practiceKeys: () => [...practicePool().keys()],
+    practice(key) {
+      const i = practicePool().get(key)
+      return i === undefined ? null : make('practice', i)
+    },
   }
 }
+
+function range(from: number, to: number, step = 1): number[] {
+  return Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
+}
+
+/** Two halves of a question that mean the same in either order. */
+const eitherOrder = (a: string, b: string) => [a, b].sort().join(' + ')
 
 /** Rounds for display only, so 1/3 does not fill the screen. */
 export function show(n: number): string {
@@ -137,6 +194,14 @@ const averages = defineTopic<AveragesInput>({
     twin: { countA: 10, averageA: 60, countB: 30, averageB: 80 },
     backup: { countA: 30, averageA: 50, countB: 10, averageB: 90 },
     final: { countA: 5, averageA: 50, countB: 15, averageB: 90 },
+  },
+  decimals: 0,
+  identity: (i) => eitherOrder(`${i.countA}@${i.averageA}`, `${i.countB}@${i.averageB}`),
+  *candidates() {
+    for (const countA of range(5, 40, 5))
+      for (const countB of range(5, 40, 5))
+        for (const averageA of range(40, 95, 5))
+          for (const averageB of range(40, 95, 5)) yield { countA, averageA, countB, averageB }
   },
   correct: (i) => (i.countA * i.averageA + i.countB * i.averageB) / (i.countA + i.countB),
   wrong: (i) => (i.averageA + i.averageB) / 2,
@@ -204,6 +269,19 @@ const powers = defineTopic<PowersInput>({
     twin: { base: 2, powerA: 3, powerB: 2 },
     backup: { base: 3, powerA: 2, powerB: 3 },
     final: { base: 2, powerA: 4, powerB: 3 },
+  },
+  decimals: 0,
+  identity: (i) => `${i.base}: ${eitherOrder(String(i.powerA), String(i.powerB))}`,
+  *candidates() {
+    for (const base of range(2, 10))
+      for (const powerA of range(1, 8))
+        for (const powerB of range(1, 8)) {
+          const sum = powerA + powerB
+          // Small enough to work out by hand. Powers of 10 are easy, so they can be bigger.
+          if (sum > 2 && base ** sum <= (base === 10 ? 1e6 : 5000) && base ** (powerA * powerB) <= 1e9) {
+            yield { base, powerA, powerB }
+          }
+        }
   },
   correct: (i) => i.base ** i.powerA * i.base ** i.powerB,
   wrong: (i) => i.base ** (i.powerA * i.powerB),
@@ -273,6 +351,25 @@ const speed = defineTopic<SpeedInput>({
     backup: { by: 'distance', km1: 60, speed1: 20, km2: 60, speed2: 60 },
     final: { by: 'distance', km1: 30, speed1: 30, km2: 30, speed2: 60 },
   },
+  decimals: 0,
+  identity(i) {
+    const j = journey(i)
+    return eitherOrder(`${j.km1} km at ${i.speed1}`, `${j.km2} km at ${i.speed2}`)
+  },
+  *candidates() {
+    const speeds = range(10, 120, 10)
+    const wholeOrHalf = (hours: number) => hours >= 0.5 && hours <= 6 && Number.isInteger(hours * 2)
+    for (const speed1 of speeds)
+      for (const speed2 of speeds) {
+        if (speed1 === speed2) continue
+        for (const km1 of range(20, 240, 20))
+          for (const km2 of range(20, 240, 20))
+            if (wholeOrHalf(km1 / speed1) && wholeOrHalf(km2 / speed2))
+              yield { by: 'distance', km1, speed1, km2, speed2 }
+        for (const hours1 of range(1, 4))
+          for (const hours2 of range(1, 4)) yield { by: 'time', hours1, speed1, hours2, speed2 }
+      }
+  },
   correct(i) {
     const j = journey(i)
     return (j.km1 + j.km2) / (j.hours1 + j.hours2)
@@ -282,7 +379,7 @@ const speed = defineTopic<SpeedInput>({
     const j = journey(i)
     const km = j.km1 + j.km2
     const hours = j.hours1 + j.hours2
-    const slower = i.speed1 < i.speed2 ? i.speed1 : i.speed2
+    const longer = j.hours1 > j.hours2 ? i.speed1 : i.speed2
     return {
       prompt:
         i.by === 'time'
@@ -303,7 +400,7 @@ const speed = defineTopic<SpeedInput>({
       why:
         j.hours1 === j.hours2
           ? 'The driver spent the same time at each speed, so each speed counted equally.'
-          : `The driver spent longer at ${slower} km/h, so the slower speed counts for more.`,
+          : `The driver spent longer at ${longer} km/h, so that speed counts for more.`,
       picture: {
         kind: 'bar',
         caption: 'Time spent at each speed',
@@ -332,14 +429,17 @@ interface FaceRule {
 }
 
 interface DieInput {
+  /** How many faces the die has. */
+  count: number
   a: FaceRule
   b: FaceRule
 }
 
-const FACES = [1, 2, 3, 4, 5, 6]
+const facesOf = (i: DieInput) => range(1, i.count)
 const exactly = (n: number): FaceRule => ({ label: `a ${n}`, test: (f) => f === n })
 const even: FaceRule = { label: 'even', test: (f) => f % 2 === 0 }
 const odd: FaceRule = { label: 'odd', test: (f) => f % 2 === 1 }
+const multipleOf3: FaceRule = { label: 'a multiple of 3', test: (f) => f % 3 === 0 }
 const greaterThan = (n: number): FaceRule => ({ label: `greater than ${n}`, test: (f) => f > n })
 const lessThan = (n: number): FaceRule => ({ label: `less than ${n}`, test: (f) => f < n })
 
@@ -356,35 +456,52 @@ const die = defineTopic<DieInput>({
   blurb: 'How many faces of a die fit one description or another?',
   unit: 'faces',
   suffix: '',
-  answerHint: 'Type a whole number from 0 to 6.',
+  answerHint: 'Type a whole number, such as 3.',
   wrongDid: 'added the two counts together',
   wrongDo: 'add the two counts together',
   wrongRule: 'Add the two counts',
   correctRule: 'Add the two counts, then take away anything you counted twice.',
   names: {},
   inputs: {
-    first: { a: exactly(2), b: exactly(5) },
-    twin: { a: even, b: greaterThan(4) },
-    backup: { a: lessThan(5), b: even },
-    final: { a: odd, b: greaterThan(3) },
+    first: { count: 6, a: exactly(2), b: exactly(5) },
+    twin: { count: 6, a: even, b: greaterThan(4) },
+    backup: { count: 6, a: lessThan(5), b: even },
+    final: { count: 6, a: odd, b: greaterThan(3) },
   },
-  correct: (i) => FACES.filter((f) => i.a.test(f) || i.b.test(f)).length,
-  wrong: (i) => FACES.filter(i.a.test).length + FACES.filter(i.b.test).length,
+  decimals: 0,
+  identity: (i) => `${i.count} faces: ${eitherOrder(i.a.label, i.b.label)}`,
+  *candidates() {
+    for (const count of [6, 8, 10]) {
+      const kinds = [even, odd, multipleOf3]
+      const sizes = [...range(2, count - 1).map(greaterThan), ...range(2, count - 1).map(lessThan)]
+      const pairs = [...kinds.flatMap((a) => sizes.map((b) => [a, b])), [even, multipleOf3], [odd, multipleOf3]]
+      for (const [a, b] of pairs as [FaceRule, FaceRule][]) {
+        const faces = range(1, count)
+        const either = faces.filter((f) => a.test(f) || b.test(f)).length
+        const largest = Math.max(faces.filter(a.test).length, faces.filter(b.test).length)
+        // Skip pairs where one description covers the other, or together they cover the whole die.
+        if (either > largest && either < count) yield { count, a, b }
+      }
+    }
+  },
+  correct: (i) => facesOf(i).filter((f) => i.a.test(f) || i.b.test(f)).length,
+  wrong: (i) => facesOf(i).filter(i.a.test).length + facesOf(i).filter(i.b.test).length,
   build(i) {
-    const a = FACES.filter(i.a.test)
-    const b = FACES.filter(i.b.test)
-    const both = FACES.filter((f) => i.a.test(f) && i.b.test(f))
-    const either = FACES.filter((f) => i.a.test(f) || i.b.test(f))
+    const faces = facesOf(i)
+    const a = faces.filter(i.a.test)
+    const b = faces.filter(i.b.test)
+    const both = faces.filter((f) => i.a.test(f) && i.b.test(f))
+    const either = faces.filter((f) => i.a.test(f) || i.b.test(f))
     return {
-      prompt: `An ordinary die has 6 faces, numbered 1 to 6. How many of the 6 faces are ${i.a.label}, or ${i.b.label}?`,
-      short: `${i.a.label}, or ${i.b.label}`,
+      prompt: `${i.count === 6 ? 'An ordinary die' : 'A die'} has ${i.count} faces, numbered 1 to ${i.count}. How many of the ${i.count} faces are ${i.a.label}, or ${i.b.label}?`,
+      short: `${i.a.label}, or ${i.b.label}${i.count === 6 ? '' : ` (${i.count} faces)`}`,
       wrongWorking: `${a.length} + ${b.length} = ${a.length + b.length}`,
       steps: [
         `Faces that are ${i.a.label}: ${listOf(a)}. That is ${a.length}.`,
         `Faces that are ${i.b.label}: ${listOf(b)}. That is ${b.length}.`,
         both.length === 0
           ? `No face is in both lists, so the answer is ${a.length} + ${b.length} = ${either.length}.`
-          : `${listOf(both)} ${both.length === 1 ? 'is' : 'are'} in both lists, so count ${both.length === 1 ? 'it' : 'them'} once: ${a.length} + ${b.length} − ${both.length} = ${either.length}.`,
+          : `Both lists have ${listOf(both)}, so count ${both.length === 1 ? 'it' : 'them'} once: ${a.length} + ${b.length} − ${both.length} = ${either.length}.`,
       ],
       stepsTex: `${a.length} + ${b.length} - ${both.length} = ${either.length}`,
       whyQuestion: 'List the faces that fit each description. What do you notice when you compare the two lists?',
@@ -392,7 +509,15 @@ const die = defineTopic<DieInput>({
         both.length === 0
           ? 'No face fits both descriptions, so nothing gets counted twice.'
           : `${listOf(both)} ${both.length === 1 ? 'fits' : 'fit'} both descriptions, so adding counts ${both.length === 1 ? 'it' : 'them'} twice.`,
-      picture: { kind: 'faces', caption: 'Which faces fit?', a, b, aLabel: i.a.label, bLabel: i.b.label },
+      picture: {
+        kind: 'faces',
+        caption: 'Which faces fit?',
+        count: i.count,
+        a,
+        b,
+        aLabel: i.a.label,
+        bLabel: i.b.label,
+      },
       named: {},
     }
   },
@@ -442,6 +567,16 @@ const area = defineTopic<AreaInput>({
     twin: { slope: 1, intercept: -2, from: 0, to: 4 },
     backup: { slope: 2, intercept: -4, from: 0, to: 4 },
     final: { slope: 1, intercept: -1, from: 0, to: 4 },
+  },
+  decimals: 1,
+  identity: (i) => `${lineName(i)} to ${i.to}`,
+  *candidates() {
+    for (const slope of range(1, 4))
+      for (const to of range(2, 8))
+        for (const root of range(1, to - 1)) {
+          const i = { slope, intercept: -slope * root, from: 0, to }
+          if (slope * (root ** 2 + (to - root) ** 2) <= 120) yield i
+        }
   },
   correct(i) {
     const x = crossing(i)
@@ -537,6 +672,17 @@ const spam = defineTopic<SpamInput>({
     backup: { total: 1000, spam: 200, percentRight: 80 },
     final: { total: 1000, spam: 250, percentRight: 90 },
   },
+  decimals: 0,
+  // 100 spam in 1,000 and 200 in 2,000 have the same answer, so they count as the same question.
+  identity: (i) => `${i.percentRight}% right, ${(i.spam / i.total).toFixed(6)} spam`,
+  *candidates() {
+    for (const percentRight of [60, 70, 75, 80, 85, 90, 95, 99])
+      for (const total of range(100, 5000, 100))
+        for (const spam of range(10, total / 3, 10)) {
+          const f = flagged({ total, spam, percentRight })
+          if (Number.isInteger(f.spamFlagged) && Number.isInteger(f.realFlagged)) yield { total, spam, percentRight }
+        }
+  },
   correct(i) {
     const f = flagged(i)
     return (100 * f.spamFlagged) / (f.spamFlagged + f.realFlagged)
@@ -547,12 +693,12 @@ const spam = defineTopic<SpamInput>({
     const all = f.spamFlagged + f.realFlagged
     const wrongPercent = 100 - i.percentRight
     return {
-      prompt: `An email filter checks ${show(i.total)} emails. ${i.spam} are spam and ${f.real} are real. The filter is right ${i.percentRight}% of the time on spam, and right ${i.percentRight}% of the time on real email. It flags every email it thinks is spam. What percentage of the flagged emails are actually spam?`,
-      short: `${i.percentRight}% right, ${i.spam} of ${show(i.total)} are spam`,
+      prompt: `An email filter checks ${show(i.total)} emails. ${show(i.spam)} are spam and ${show(f.real)} are real. The filter is right ${i.percentRight}% of the time on spam, and right ${i.percentRight}% of the time on real email. It flags every email it thinks is spam. What percentage of the flagged emails are actually spam?`,
+      short: `${i.percentRight}% right, ${show(i.spam)} of ${show(i.total)} are spam`,
       wrongWorking: `The filter is ${i.percentRight}% right, so ${i.percentRight}%`,
       steps: [
-        `Spam that gets flagged: ${i.percentRight}% of ${i.spam} = ${show(f.spamFlagged)}.`,
-        `Real email flagged by mistake: ${wrongPercent}% of ${f.real} = ${show(f.realFlagged)}.`,
+        `Spam that gets flagged: ${i.percentRight}% of ${show(i.spam)} = ${show(f.spamFlagged)}.`,
+        `Real email flagged by mistake: ${wrongPercent}% of ${show(f.real)} = ${show(f.realFlagged)}.`,
         `So ${show(all)} emails are flagged and ${show(f.spamFlagged)} of them are spam: ${show(f.spamFlagged)} ÷ ${show(all)} = ${show((100 * f.spamFlagged) / all)}%.`,
       ],
       stepsTex: `\\frac{${f.spamFlagged}}{${f.spamFlagged} + ${f.realFlagged}} = ${(100 * f.spamFlagged) / all}\\%`,

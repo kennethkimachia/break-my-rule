@@ -1,5 +1,5 @@
 import { reduce, resultOf, start, type FlowState, type Result, type Stage } from '../shared/flow'
-import { TOPIC_IDS, type QuestionId, type TopicId } from '../shared/topics'
+import { TOPICS, TOPIC_IDS, type QuestionId, type TopicId } from '../shared/topics'
 
 /** Everything a student does stays in this browser, under one key. */
 const KEY = 'break-my-rule:v1'
@@ -33,6 +33,8 @@ const NEEDS: Record<Stage, QuestionId[]> = {
   explain: ['first', 'twin', 'backup'],
   final: ['first', 'twin'],
   summary: ['first', 'twin', 'final'],
+  practice: ['first', 'twin', 'final'],
+  practice_done: ['first', 'twin', 'final'],
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
@@ -60,13 +62,32 @@ function isUsable(value: unknown, id: TopicId): value is FlowState {
   return Object.values(answers).every(isAnswer) && NEEDS[value.stage as Stage].every((q) => answers[q] !== undefined)
 }
 
+/** Practice is optional, so if a saved question no longer exists, keep the rest and go back to the summary. */
+function repairPractice(session: FlowState): FlowState {
+  const { practice, seen, ...rest } = session as FlowState & { practice?: unknown; seen?: unknown }
+  const isKey = (key: unknown) => typeof key === 'string' && TOPICS[session.topicId].practice(key) !== null
+  const last = Array.isArray(practice) ? practice.length - 1 : -1
+  const isEntry = (entry: unknown, i: number) =>
+    isObject(entry) &&
+    isKey(entry.key) &&
+    (entry.given === undefined ? session.stage === 'practice' && i === last : isAnswer(entry.given))
+
+  const during = session.stage === 'practice' || session.stage === 'practice_done'
+  const practiceOk = practice === undefined ? !during : Array.isArray(practice) && practice.every(isEntry)
+  const waiting = Array.isArray(practice) && isObject(practice[last]) && practice[last].given === undefined
+  const placeOk = !during || (last >= 0 && waiting === (session.stage === 'practice'))
+  const seenOk = seen === undefined || (Array.isArray(seen) && seen.every((key) => typeof key === 'string'))
+  if (practiceOk && placeOk && seenOk) return session
+  return { ...rest, ...(seenOk && seen ? { seen } : {}), stage: during ? 'summary' : session.stage } as FlowState
+}
+
 export function load(): Progress {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Progress> | null
     const progress = empty()
     for (const id of TOPIC_IDS) {
       const session: unknown = saved?.sessions?.[id]
-      if (isUsable(session, id)) progress.sessions[id] = session
+      if (isUsable(session, id)) progress.sessions[id] = repairPractice(session)
       const done = saved?.finished?.[id]
       if (done && ['held', 'broke', 'unknown'].includes(done.result)) progress.finished[id] = done
     }
@@ -106,7 +127,7 @@ export function progressReducer(progress: Progress, action: ProgressEvent): Prog
   const { topicId } = action
   const session = progress.sessions[topicId]
   if (action.type === 'restart' || (action.type === 'open' && (!session || isOver(session)))) {
-    return { ...progress, sessions: { ...progress.sessions, [topicId]: start(topicId) } }
+    return { ...progress, sessions: { ...progress.sessions, [topicId]: start(topicId, session) } }
   }
   if (action.type === 'open') return progress
 

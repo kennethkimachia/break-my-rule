@@ -1,7 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { show, type Picture as PictureData } from '../../shared/topics'
 
-const FACES = [1, 2, 3, 4, 5, 6]
 const STRIPES = 'repeating-linear-gradient(45deg, transparent 0 5px, rgb(20 49 44 / 0.35) 5px 7px)'
 
 export function Picture({ picture }: { picture: PictureData }) {
@@ -42,6 +41,9 @@ function Bar({ picture }: { picture: Extract<PictureData, { kind: 'bar' }> }) {
 }
 
 function Faces({ picture }: { picture: Extract<PictureData, { kind: 'faces' }> }) {
+  const all = Array.from({ length: picture.count }, (_, i) => i + 1)
+  // Bigger dice need narrow columns to fit on a phone.
+  const pad = picture.count > 6 ? 'px-0.5 py-1.5 text-base' : 'p-1.5'
   const rows = [
     { label: picture.aLabel, faces: picture.a },
     { label: picture.bLabel, faces: picture.b },
@@ -56,11 +58,11 @@ function Faces({ picture }: { picture: Extract<PictureData, { kind: 'faces' }> }
           >
             Face
           </TableHead>
-          {FACES.map((f) => (
+          {all.map((f) => (
             <TableHead
               key={f}
               scope="col"
-              className={`h-auto border border-line p-1.5 text-center ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
+              className={`h-auto border border-line ${pad} text-center ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
             >
               {f}
             </TableHead>
@@ -76,10 +78,10 @@ function Faces({ picture }: { picture: Extract<PictureData, { kind: 'faces' }> }
             >
               {row.label}
             </TableHead>
-            {FACES.map((f) => (
+            {all.map((f) => (
               <TableCell
                 key={f}
-                className={`border border-line p-1.5 font-bold ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
+                className={`border border-line ${pad} font-bold ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
               >
                 {row.faces.includes(f) ? <span aria-label="yes">✓</span> : <span className="sr-only">no</span>}
               </TableCell>
@@ -94,14 +96,16 @@ function Faces({ picture }: { picture: Extract<PictureData, { kind: 'faces' }> }
 function Line({ picture }: { picture: Extract<PictureData, { kind: 'line' }> }) {
   const { slope, intercept, from, to } = picture
   const y = (x: number) => slope * x + intercept
-  const low = Math.min(0, y(from)) - 0.7
-  const high = Math.max(0, y(to)) + 0.7
+  const low = Math.min(0, y(from))
+  const high = Math.max(0, y(to))
+  // Room for the labels above and below the line.
+  const pad = 22
   const width = 320
   const unit = (width - 60) / (to - from)
   const tall = Math.min(unit, 190 / (high - low))
   const px = (x: number) => 30 + (x - from) * unit
-  const py = (v: number) => (high - v) * tall
-  const height = (high - low) * tall
+  const py = (v: number) => pad + (high - v) * tall
+  const height = (high - low) * tall + 2 * pad
   const cross = -intercept / slope
   const inside = cross > from && cross < to
   const triangle = (a: number, b: number) =>
