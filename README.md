@@ -33,7 +33,7 @@ AI never marks an answer, never decides whether a student understands, and never
 
 Model: `gpt-6-luna` through the OpenAI Responses API with structured outputs. Every call has an 8-second limit and a written fallback, so the app works fully without a key.
 
-AI tools were also used to help build this app.
+AI tools are used to help work out which rule a student may have used.
 
 ## Code map
 

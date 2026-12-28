@@ -51,7 +51,7 @@ export function About({ onClear }: { onClear: () => void }) {
           </li>
         </ul>
         <p>If AI is slow or unavailable, you get a written explanation instead. AI can still word things badly.</p>
-        <p>AI tools were also used to help build this app.</p>
+        <p>AI tools are used to help work out which rule a student may have used.</p>
       </section>
 
       <section className="space-y-3">
