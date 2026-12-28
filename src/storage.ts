@@ -1,5 +1,5 @@
-import { reduce, resultOf, start, type FlowState, type Result } from '../shared/flow'
-import { TOPIC_IDS, isTopicId, type TopicId } from '../shared/topics'
+import { reduce, resultOf, start, type FlowState, type Result, type Stage } from '../shared/flow'
+import { TOPIC_IDS, type QuestionId, type TopicId } from '../shared/topics'
 
 /** Everything a student does stays in this browser, under one key. */
 const KEY = 'break-my-rule:v1'
@@ -16,15 +16,48 @@ export interface Progress {
 
 const empty = (): Progress => ({ sessions: {}, finished: {} })
 
-/** Checks that a saved session can still be used by this version of the app. */
+/** The answers each screen needs. A stage that is not listed is from another version, so it is dropped. */
+const NEEDS: Record<Stage, QuestionId[]> = {
+  first: [],
+  first_retry: ['first'],
+  first_wrong: ['first'],
+  method: ['first'],
+  probe: ['first'],
+  twin: ['first'],
+  held: ['first', 'twin'],
+  confirm: ['first', 'twin'],
+  calculation: ['first', 'twin'],
+  twin_steps: ['first', 'twin'],
+  backup: ['first', 'twin'],
+  broke: ['first', 'twin'],
+  explain: ['first', 'twin', 'backup'],
+  final: ['first', 'twin'],
+  summary: ['first', 'twin', 'final'],
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+const isAnswer = (value: unknown) =>
+  isObject(value) &&
+  typeof value.value === 'number' &&
+  typeof value.outcome === 'string' &&
+  ['correct', 'wrong_rule', 'other'].includes(value.outcome)
+
+const isTurn = (value: unknown) =>
+  isObject(value) &&
+  typeof value.question === 'string' &&
+  (value.reply === undefined || typeof value.reply === 'string')
+
+/** Checks that a saved session, perhaps from an older version, can be shown by this one. */
 function isUsable(value: unknown, id: TopicId): value is FlowState {
-  if (typeof value !== 'object' || value === null) return false
-  const s = value as Partial<FlowState>
-  if (s.topicId !== id || !isTopicId(s.topicId) || typeof s.stage !== 'string') return false
-  if (typeof s.answers !== 'object' || s.answers === null) return false
-  if (typeof s.method !== 'string' || typeof s.calculation !== 'string' || !Array.isArray(s.coach)) return false
-  const needsAnswer = s.stage !== 'first'
-  return !needsAnswer || typeof s.answers.first?.value === 'number'
+  if (!isObject(value) || value.topicId !== id || !isObject(value.answers)) return false
+  if (typeof value.stage !== 'string' || !Object.hasOwn(NEEDS, value.stage)) return false
+  if (typeof value.method !== 'string' || typeof value.calculation !== 'string') return false
+  if (!Array.isArray(value.coach) || !value.coach.every(isTurn)) return false
+  if (value.stage === 'broke' && (value.coach.length === 0 || !value.brokeOn)) return false
+  if (value.firstTry !== undefined && !isAnswer(value.firstTry)) return false
+  const answers = value.answers
+  return Object.values(answers).every(isAnswer) && NEEDS[value.stage as Stage].every((q) => answers[q] !== undefined)
 }
 
 export function load(): Progress {
@@ -66,7 +99,7 @@ export type ProgressEvent =
   | { type: 'flow'; topicId: TopicId; event: Parameters<typeof reduce>[1] }
   | { type: 'clear' }
 
-export const isOver = (s: FlowState) => s.stage === 'summary' || s.stage === 'first_wrong'
+export const isOver = (s: FlowState) => s.stage === 'summary'
 
 export function progressReducer(progress: Progress, action: ProgressEvent): Progress {
   if (action.type === 'clear') return clear()

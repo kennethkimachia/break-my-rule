@@ -141,9 +141,9 @@ export function Verdict({ good, children }: { good: boolean; children: ReactNode
   return (
     <p className={`flex gap-2 font-bold ${good ? 'text-held' : 'text-broke'}`}>
       {good ? (
-        <Check className="mt-1 size-5 shrink-0" strokeWidth={3} aria-hidden />
+        <Check className="mt-0.5 size-5 shrink-0" strokeWidth={3} aria-hidden />
       ) : (
-        <X className="mt-1 size-5 shrink-0" strokeWidth={3} aria-hidden />
+        <X className="mt-0.5 size-5 shrink-0" strokeWidth={3} aria-hidden />
       )}
       <span>{children}</span>
     </p>

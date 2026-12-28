@@ -27,7 +27,9 @@ function CaseCard({ good, title, question, lines }: Case & { good: boolean }) {
     <div
       className={`rounded-lg border-2 p-3 sm:p-5 ${good ? 'border-held bg-held-pale' : 'border-broke bg-broke-pale'}`}
     >
-      <Verdict good={good}>{title}</Verdict>
+      <div className="text-base leading-snug sm:text-lg">
+        <Verdict good={good}>{title}</Verdict>
+      </div>
       <p className="mt-2 text-base leading-snug sm:text-lg">{question}</p>
       <dl className="mt-3 space-y-2">
         {lines.map(([label, value]) => (

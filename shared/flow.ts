@@ -7,8 +7,10 @@ import { TOPICS, type Question, type QuestionId, type TopicId } from './topics'
  * The AI fields (match, idea, coach source) only ever change wording.
  */
 
+/** `first_wrong` is the explanation shown after a second miss or "Show me how". It leads on to the twin. */
 export type Stage =
   | 'first'
+  | 'first_retry'
   | 'first_wrong'
   | 'method'
   | 'probe'
@@ -16,6 +18,7 @@ export type Stage =
   | 'held'
   | 'confirm'
   | 'calculation'
+  | 'twin_steps'
   | 'backup'
   | 'broke'
   | 'explain'
@@ -41,6 +44,8 @@ export interface FlowState {
   topicId: TopicId
   stage: Stage
   answers: Partial<Record<QuestionId, GivenAnswer>>
+  /** A wrong first try at the first question, when there was a second. `answers.first` holds the latest try. */
+  firstTry?: GivenAnswer
   /** The student's own words, or empty if they skipped. */
   method: string
   calculation: string
@@ -59,6 +64,7 @@ export interface FlowState {
 
 export type FlowEvent =
   | { type: 'answer'; value: number }
+  | { type: 'show_how' }
   | { type: 'method'; text: string }
   | { type: 'confirm'; reply: Reply }
   | { type: 'calculation'; text: string }
@@ -81,6 +87,8 @@ export function start(topicId: TopicId): FlowState {
 export function currentQuestion(state: FlowState): Question | null {
   const { questions } = TOPICS[state.topicId]
   switch (state.stage) {
+    case 'first_retry':
+      return questions.first
     case 'first':
     case 'twin':
     case 'backup':
@@ -121,6 +129,11 @@ export function isStuck(text: string): boolean {
   return t === '' || STUCK.test(t)
 }
 
+/** True once the student has been shown how the first question works, rather than getting it themselves. */
+export function missedFirst(state: FlowState): boolean {
+  return state.answers.first !== undefined && state.answers.first.outcome !== 'correct'
+}
+
 function breakScreen(state: FlowState, brokeOn: 'twin' | 'backup'): FlowState {
   const question = TOPICS[state.topicId].questions[brokeOn].whyQuestion
   return { ...state, stage: 'broke', brokeOn, ruleShown: false, coach: [{ question, byAi: false }] }
@@ -133,11 +146,19 @@ function answer(state: FlowState, value: number): FlowState {
   const next = { ...state, answers: { ...state.answers, [question.id]: { value, outcome } } }
   switch (question.id) {
     case 'first':
-      return { ...next, stage: outcome === 'correct' ? 'method' : 'first_wrong' }
+      if (outcome === 'correct') return { ...next, stage: 'method', firstTry: state.answers.first }
+      // One more try before the explanation. Either way, the twin comes later.
+      if (state.stage === 'first') return { ...next, stage: 'first_retry' }
+      return { ...next, stage: 'first_wrong', firstTry: state.answers.first }
     case 'twin':
       if (outcome === 'correct') return { ...next, stage: 'held' }
-      return { ...next, stage: outcome === 'wrong_rule' ? 'confirm' : 'backup' }
+      if (outcome === 'wrong_rule') return { ...next, stage: 'confirm' }
+      return { ...next, stage: missedFirst(state) ? 'twin_steps' : 'backup' }
     case 'backup':
+      // They have just worked through the twin, so go on to the final question, with steps first if they help.
+      if (missedFirst(state) && state.answers.twin?.outcome === 'other') {
+        return { ...next, stage: outcome === 'correct' ? 'final' : 'explain' }
+      }
       return outcome === 'wrong_rule' ? breakScreen(next, 'backup') : { ...next, stage: 'explain' }
     case 'final':
       return { ...next, stage: 'summary' }
@@ -147,7 +168,7 @@ function answer(state: FlowState, value: number): FlowState {
 /** An idea is kept only if it gives both of this student's answers, whoever proposed it. */
 function isPossible(state: FlowState, text: string): boolean {
   const { first, twin } = state.answers
-  if (!first || twin?.outcome !== 'other' || state.idea) return false
+  if (first?.outcome !== 'correct' || twin?.outcome !== 'other' || state.idea) return false
   const topic = TOPICS[state.topicId]
   const formula = parseFormula(text, Object.keys(topic.names))
   return formula !== null && explains(formula, evidenceFor(topic, first.value, twin.value))
@@ -158,6 +179,9 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
   switch (event.type) {
     case 'answer':
       return answer(state, event.value)
+
+    case 'show_how':
+      return state.stage === 'first_retry' ? { ...state, stage: 'first_wrong' } : state
 
     case 'method': {
       const text = cleanText(event.text)
@@ -195,6 +219,8 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
       return { ...state, ruleShown: true, coachNote: event.note }
 
     case 'next':
+      if (state.stage === 'first_wrong') return { ...state, stage: 'twin' }
+      if (state.stage === 'twin_steps') return { ...state, stage: 'backup' }
       if (state.stage === 'held' || state.stage === 'explain') return { ...state, stage: 'final' }
       if (state.stage === 'broke' && state.ruleShown) return { ...state, stage: 'final' }
       return state
@@ -215,8 +241,9 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
 export function progress(stage: Stage): 0 | 1 | 2 | 3 {
   switch (stage) {
     case 'first':
-    case 'first_wrong':
+    case 'first_retry':
       return 0
+    case 'first_wrong':
     case 'method':
     case 'probe':
       return 1

@@ -40,6 +40,8 @@ export interface Question {
   stepsTex: string
   /** One question that points at why the wrong rule breaks. */
   whyQuestion: string
+  /** An extra thought to leave the student with, before the next question. */
+  note?: string
   /** Why the wrong rule does or does not work on this question. */
   why: string
   picture?: Picture
@@ -555,6 +557,10 @@ const spam = defineTopic<SpamInput>({
       ],
       stepsTex: `\\frac{${f.spamFlagged}}{${f.spamFlagged} + ${f.realFlagged}} = ${(100 * f.spamFlagged) / all}\\%`,
       whyQuestion: 'How many real emails get flagged by mistake? Compare that with the spam it catches.',
+      note:
+        i.spam === f.real
+          ? `The answer matches the filter’s ${i.percentRight}% only because half the emails are spam. What if fewer were?`
+          : undefined,
       why:
         i.spam === f.real
           ? 'There was as much spam as real email, so the mistakes on each side balanced out.'

@@ -20,7 +20,7 @@ const browser = await puppeteer.launch({
   args: ['--no-first-run'],
 })
 
-/** Each step is [what to type or null, which button to press, text the next screen must show]. */
+/** Each step is [what to type or null, which button to press, text the next screen must show], or 'refresh'. */
 const paths = {
   'method held up': [
     [null, 'Averages', 'Start with this one'],
@@ -51,6 +51,46 @@ const paths = {
     [null, 'Try it on one last question', 'One last question'],
     ['80', 'Check', 'You finished with a method that held up'],
   ],
+  'missed first, method held': [
+    [null, 'Averages', 'Start with this one'],
+    ['12', 'Check', 'Check your working and try once more.'],
+    ['13', 'Check', 'How it works'],
+    [null, 'Now try it with new numbers', 'Same idea, new numbers'],
+    ['75', 'Check', 'That method held up with new numbers'],
+    'refresh',
+    [null, 'Try one last question', 'One last question'],
+    ['80', 'Check', 'You missed the first one, then your method held up on two new questions.'],
+  ],
+  'missed first, rule broke': [
+    [null, 'The spam filter', 'Start with this one'],
+    ['12', 'Check', 'Check your working and try once more.'],
+    'refresh',
+    [null, 'Show me how', 'What if fewer were?'],
+    'refresh',
+    [null, 'Now try it with new numbers', 'Same idea, new numbers'],
+    ['90', 'Check', 'Is that what you did?'],
+    [null, 'Yes', 'This rule would give the right answer here, but only by luck'],
+    'refresh',
+    [null, 'Show me why', 'A rule that holds'],
+    [null, 'Try it on one last question', 'One last question'],
+    ['75', 'Check', 'You missed the first one. A common rule broke on new numbers'],
+  ],
+  'missed first, unknown answer': [
+    [null, 'Area under a line', 'Start with this one'],
+    ['12', 'Check', 'Check your working and try once more.'],
+    ['8', 'Check', 'How did you get that?'],
+    [null, 'Break My Rule', 'Pick a topic'],
+    [null, 'Powers', 'Start with this one'],
+    ['12', 'Check', 'Check your working and try once more.'],
+    ['13', 'Check', 'How it works'],
+    [null, 'Now try it with new numbers', 'Same idea, new numbers'],
+    ['31', 'Check', 'Step by step'],
+    [null, 'Try another one', 'Let’s check with another one'],
+    'refresh',
+    ['242', 'Check', 'Here is how this one works'],
+    [null, 'Try it on one last question', 'One last question'],
+    ['128', 'Check', 'You missed the first one. The next two didn’t work out, then you got the last one.'],
+  ],
 }
 
 // Needs the OpenAI key on the server, so it only runs with --ai.
@@ -76,7 +116,16 @@ async function walk(name, steps) {
   await page.setViewport({ width: 375, height: 760, deviceScaleFactor: 1.5 })
   await page.goto(url, { waitUntil: 'networkidle0' })
   let n = 0
-  for (const [text, button, expected] of steps) {
+  for (const step of steps) {
+    // Reloading must keep the student on the same screen.
+    if (step === 'refresh') {
+      const title = () => page.$eval('h1', (h) => h.textContent)
+      const before = await title()
+      await page.reload({ waitUntil: 'networkidle0' })
+      if ((await title()) !== before) problems.push(`refresh lost "${before}"`)
+      continue
+    }
+    const [text, button, expected] = step
     // The coach may already have shown the rule, so this button can be gone.
     if (button === 'Show me why') {
       await page.waitForFunction(
@@ -91,7 +140,7 @@ async function walk(name, steps) {
       await page.type('main input', text)
     }
     await page.evaluate((label) => {
-      const found = [...document.querySelectorAll('main button')].find((b) => b.innerText.includes(label))
+      const found = [...document.querySelectorAll('main button, header a')].find((b) => b.innerText.includes(label))
       if (!found) throw new Error(`No button "${label}"`)
       found.click()
     }, button)

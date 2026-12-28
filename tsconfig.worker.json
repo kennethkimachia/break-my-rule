@@ -4,5 +4,6 @@
     "lib": ["ES2023"],
     "types": ["@cloudflare/workers-types/index.d.ts", "node"]
   },
-  "include": ["worker", "shared", "tests"]
+  "include": ["worker", "shared", "tests"],
+  "exclude": ["tests/screens"]
 }

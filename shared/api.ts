@@ -6,6 +6,8 @@ import type { TopicId } from './topics'
 export interface CoachRequest {
   topicId: TopicId
   brokeOn: 'twin' | 'backup'
+  /** The student got the first question wrong, so the rule never worked for them there. */
+  missedFirst?: boolean
   method: string
   turns: { question: string; reply: string }[]
 }

@@ -1,7 +1,15 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useEffect, useRef, useState } from 'react'
-import { MAX_COACH_TURNS, cleanText, isStuck, type FlowEvent, type FlowState } from '../../shared/flow'
+import {
+  MAX_COACH_TURNS,
+  cleanText,
+  isStuck,
+  isVague,
+  missedFirst,
+  type FlowEvent,
+  type FlowState,
+} from '../../shared/flow'
 import { TOPICS, show } from '../../shared/topics'
 import { askCoach } from '../api'
 import { BrokenRuler, WorkedAndBroke } from './BrokenRuler'
@@ -13,6 +21,9 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
   const { first } = topic.questions
   const broke = topic.questions[state.brokeOn ?? 'twin']
   const unit = topic.suffix
+  const missed = missedFirst(state)
+  // After missing the first question, the only words a student has given are their calculation, if any.
+  const calculation = missed && !isVague(state.calculation) ? state.calculation : ''
   const waiting = state.coach.at(-1)?.reply === undefined
 
   // The reply box disappears when the rule is shown, so move focus to the reason.
@@ -44,7 +55,7 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
     const { signal } = (request.current = new AbortController())
     setThinking(true)
     const answer = await askCoach(
-      { topicId: state.topicId, brokeOn: state.brokeOn ?? 'twin', method: state.method, turns },
+      { topicId: state.topicId, brokeOn: state.brokeOn ?? 'twin', missedFirst: missed, method: state.method, turns },
       signal,
     )
     if (signal.aborted) return
@@ -56,20 +67,28 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
   return (
     <div className="space-y-6">
       <ScreenTitle>This rule broke here</ScreenTitle>
-      <BrokenRuler label={state.method ? 'Your method, in your words' : 'The rule your answer matches'}>
-        {state.method ? `“${state.method}”` : topic.wrongRule}
-      </BrokenRuler>
+      {!missed && (
+        <BrokenRuler label={state.method ? 'Your method, in your words' : 'The rule your answer matches'}>
+          {state.method ? `“${state.method}”` : topic.wrongRule}
+        </BrokenRuler>
+      )}
+      {missed && (
+        <p className="text-xl">
+          <strong>The rule:</strong> {topic.wrongDo}.
+        </p>
+      )}
+      {calculation && <BrokenRuler label="Your calculation, in your words">“{calculation}”</BrokenRuler>}
       <WorkedAndBroke
         worked={{
-          title: 'It worked here',
+          title: missed ? 'This rule would give the right answer here, but only by luck' : 'It worked here',
           question: first.short,
           lines: [
-            ['Your answer', show(state.answers.first?.value ?? first.wrong) + unit],
+            [missed ? 'This rule gives' : 'Your answer', show(first.wrong) + unit],
             ['Correct answer', show(first.correct) + unit],
           ],
         }}
         broke={{
-          title: 'It broke here',
+          title: missed ? 'It breaks here' : 'It broke here',
           question: broke.short,
           lines: [
             ['Your answer', show(broke.wrong) + unit],
@@ -120,7 +139,8 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
           {state.ruleShown && (
             <div ref={reason} tabIndex={-1} className="space-y-3 border-t border-line pt-4 outline-none">
               <p>
-                <strong>Why it worked the first time.</strong> {first.why}
+                <strong>{missed ? 'Why it would work on the first one.' : 'Why it worked the first time.'}</strong>{' '}
+                {first.why}
               </p>
               <p>
                 <strong>Why it broke.</strong> {broke.why}

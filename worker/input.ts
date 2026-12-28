@@ -15,6 +15,7 @@ export function text(value: unknown): string | null {
 
 export function readCoach(body: unknown): CoachRequest | null {
   if (!isObject(body) || !isTopicId(body.topicId)) return null
+  if (body.missedFirst !== undefined && typeof body.missedFirst !== 'boolean') return null
   if (body.brokeOn !== 'twin' && body.brokeOn !== 'backup') return null
   const method = text(body.method)
   if (method === null || !Array.isArray(body.turns)) return null
@@ -27,7 +28,7 @@ export function readCoach(body: unknown): CoachRequest | null {
     if (question === null || reply === null) return null
     turns.push({ question, reply })
   }
-  return { topicId: body.topicId, brokeOn: body.brokeOn, method, turns }
+  return { topicId: body.topicId, brokeOn: body.brokeOn, missedFirst: body.missedFirst === true, method, turns }
 }
 
 export function readMatch(body: unknown): MatchRequest | null {

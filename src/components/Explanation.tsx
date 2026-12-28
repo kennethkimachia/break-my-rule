@@ -19,6 +19,7 @@ export function Explanation({ topic, question, title }: { topic: Topic; question
           ))}
         </ol>
         <Maths tex={question.stepsTex} />
+        {question.note && <p className="border-l-4 border-ruler pl-3 font-bold">{question.note}</p>}
       </CardContent>
     </Card>
   )

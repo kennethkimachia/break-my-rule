@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { isStuck, isVague, reduce, resultOf, start, type FlowEvent, type FlowState } from '../shared/flow'
+import {
+  currentQuestion,
+  isStuck,
+  isVague,
+  missedFirst,
+  reduce,
+  resultOf,
+  start,
+  type FlowEvent,
+  type FlowState,
+} from '../shared/flow'
 import { TOPICS, TOPIC_IDS, type TopicId } from '../shared/topics'
 
 const run = (topicId: TopicId, ...events: FlowEvent[]): FlowState => events.reduce(reduce, start(topicId))
@@ -51,10 +61,59 @@ describe.each(TOPIC_IDS)('%s flow', (id) => {
     expect(resultOf(run(id, ...toTwin, answer(999), answer(999), next, answer(final.correct)))).toBe('unknown')
   })
 
-  it('explains a wrong first answer and never shows the twin', () => {
-    const s = run(id, answer(999))
-    expect(s.stage).toBe('first_wrong')
-    expect([method('x y'), next, answer(1)].reduce(reduce, s).stage).toBe('first_wrong')
+  it('gives a second try at the first question, then carries on as normal', () => {
+    let s = run(id, answer(999))
+    expect(s.stage).toBe('first_retry')
+    expect(currentQuestion(s)).toBe(first)
+    s = reduce(s, answer(first.correct))
+    expect(s).toMatchObject({ stage: 'method', firstTry: { value: 999 }, answers: { first: { outcome: 'correct' } } })
+    expect(missedFirst(s)).toBe(false)
+  })
+
+  const missedTwice = [answer(999), answer(998), next]
+  const shownHow: FlowEvent[] = [answer(999), { type: 'show_how' }, next]
+
+  it.each([
+    ['a second miss', missedTwice],
+    ['"Show me how"', shownHow],
+  ])('explains after %s, then goes on to the twin', (_name, events) => {
+    expect(run(id, ...events.slice(0, 2)).stage).toBe('first_wrong')
+    const s = run(id, ...events)
+    expect(s.stage).toBe('twin')
+    expect(missedFirst(s)).toBe(true)
+  })
+
+  it('after a miss: twin correct, then the final question', () => {
+    const s = run(id, ...missedTwice, answer(twin.correct))
+    expect(s.stage).toBe('held')
+    expect(reduce(s, next).stage).toBe('final')
+  })
+
+  it('after a miss: the wrong rule keeps its usual routes', () => {
+    const s = run(id, ...missedTwice, answer(twin.wrong))
+    expect(s.stage).toBe('confirm')
+    expect(reduce(s, { type: 'confirm', reply: 'yes' })).toMatchObject({ stage: 'broke', brokeOn: 'twin', method: '' })
+    const backupNext = [
+      { type: 'confirm', reply: 'no' },
+      { type: 'calculation', text: '' },
+    ] as FlowEvent[]
+    const b = backupNext.reduce(reduce, s)
+    expect(b.stage).toBe('backup')
+    expect(reduce(b, answer(backup.wrong)).stage).toBe('broke')
+    expect(reduce(b, answer(997)).stage).toBe('explain')
+  })
+
+  it('after a miss: any other twin answer shows steps, then the backup, then the final question', () => {
+    let s = run(id, ...missedTwice, answer(997))
+    expect(s.stage).toBe('twin_steps')
+    s = reduce(s, next)
+    expect(s.stage).toBe('backup')
+    expect(reduce(s, answer(backup.correct)).stage).toBe('final')
+    for (const wrong of [backup.wrong, 996]) {
+      const explained = reduce(s, answer(wrong))
+      expect(explained.stage).toBe('explain')
+      expect(reduce(explained, next).stage).toBe('final')
+    }
   })
 })
 

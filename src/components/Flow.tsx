@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   cleanText,
   currentQuestion,
   isVague,
+  missedFirst,
   progress,
   type FlowEvent,
   type FlowState,
@@ -16,9 +18,9 @@ import { confirmLead, heldNote } from '../followups'
 import { BreakScreen } from './BreakScreen'
 import { Explanation } from './Explanation'
 import { Idea } from './Idea'
+import { Link } from '../router'
 import { ProgressRuler } from './ProgressRuler'
 import { Summary } from './Summary'
-import { TopicList } from './TopicList'
 import { AnswerForm, Maths, ScreenTitle, TextForm } from './ui'
 
 interface FlowProps {
@@ -51,19 +53,20 @@ const TITLES = {
   final: 'One last question',
 }
 
-function QuestionScreen({
-  question,
-  topic,
-  onAnswer,
-}: {
+interface QuestionScreenProps {
+  title: string
+  lead?: ReactNode
   question: Question
   topic: Topic
   onAnswer: (value: number) => void
-}) {
+  children?: ReactNode
+}
+
+function QuestionScreen({ title, lead, question, topic, onAnswer, children }: QuestionScreenProps) {
   return (
     <>
-      <ScreenTitle>{TITLES[question.id]}</ScreenTitle>
-      {question.id === 'twin' && <p className="mt-3">Use the same method you used before.</p>}
+      <ScreenTitle>{title}</ScreenTitle>
+      {lead && <p className="mt-3">{lead}</p>}
       <Card className="mt-5">
         <CardContent>
           <p className="text-xl leading-relaxed">{question.prompt}</p>
@@ -71,24 +74,52 @@ function QuestionScreen({
           <AnswerForm topic={topic} onAnswer={onAnswer} />
         </CardContent>
       </Card>
+      {children}
     </>
   )
 }
 
 function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topic }) {
   const question = currentQuestion(state)
+  const missed = missedFirst(state)
   if (question) {
     const onAnswer = (value: number) => {
       send({ type: 'answer', value })
-      if (question.id !== 'twin' || classify(question, value) !== 'other' || Object.keys(topic.names).length === 0)
-        return
+      // Only when they got the first question right and no known rule fits the twin.
+      const mystery = question.id === 'twin' && !missed && classify(question, value) === 'other'
+      if (!mystery || Object.keys(topic.names).length === 0) return
       // Runs while the student works on the second twin. Nothing waits for it.
       const first = state.answers.first?.value ?? 0
       void askInvestigator({ topicId: topic.id, method: state.method, first, twin: value }).then((found) => {
         if (found?.source === 'ai') send({ type: 'idea', formula: found.formula })
       })
     }
-    return <QuestionScreen question={question} topic={topic} onAnswer={onAnswer} />
+    if (state.stage === 'first_retry') {
+      return (
+        <QuestionScreen
+          title="Not quite"
+          lead="Check your working and try once more."
+          question={question}
+          topic={topic}
+          onAnswer={onAnswer}
+        >
+          <Button variant="outline" className="mt-5" onClick={() => send({ type: 'show_how' })}>
+            Show me how
+          </Button>
+        </QuestionScreen>
+      )
+    }
+    let title = TITLES[question.id]
+    let lead = question.id === 'twin' ? 'Use the same method you used before.' : ''
+    if (missed && question.id === 'twin') {
+      title = 'Same idea, new numbers'
+      lead = 'Use the method you just saw.'
+    }
+    // On this path a correct second twin leads straight here, so say so.
+    if (question.id === 'final' && missed && state.answers.twin?.outcome === 'other') {
+      if (state.answers.backup?.outcome === 'correct') lead = 'That one is correct.'
+    }
+    return <QuestionScreen title={title} lead={lead} question={question} topic={topic} onAnswer={onAnswer} />
   }
 
   const { first, twin, backup } = topic.questions
@@ -112,19 +143,31 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
     case 'first_wrong':
       return (
         <div className="space-y-6">
-          <ScreenTitle>Not this time, and that’s fine</ScreenTitle>
+          <ScreenTitle>Here is how this one works</ScreenTitle>
           <p>
             You answered <strong>{given('first')}</strong>. The correct answer is{' '}
-            <strong>{show(first.correct) + topic.suffix}</strong>. Here is one way to get there.
+            <strong>{show(first.correct) + topic.suffix}</strong>.
           </p>
           <Explanation topic={topic} question={first} title="How it works" />
-          <section>
-            <h2 className="text-2xl font-extrabold">Try another topic</h2>
-            <p className="mt-1 mb-3">
-              The next step here tests a method that already worked, so pick a different topic for now.
-            </p>
-            <TopicList open={open} except={topic.id} />
-          </section>
+          {next('Now try it with new numbers')}
+          <p className="text-base">
+            <Link href="/" className="link">
+              Try another topic
+            </Link>
+          </p>
+        </div>
+      )
+
+    case 'twin_steps':
+      return (
+        <div className="space-y-6">
+          <ScreenTitle>Let’s look at the steps</ScreenTitle>
+          <p>
+            For “{twin.short}”, you answered <strong>{given('twin')}</strong>. The correct answer is{' '}
+            <strong>{show(twin.correct) + topic.suffix}</strong>.
+          </p>
+          <Explanation topic={topic} question={twin} title="Step by step" />
+          {next('Try another one')}
         </div>
       )
 
@@ -167,7 +210,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
     case 'held':
       return (
         <div className="space-y-5">
-          <ScreenTitle>Your method held up</ScreenTitle>
+          <ScreenTitle>{missed ? 'That method held up with new numbers' : 'Your method held up'}</ScreenTitle>
           <p>
             <strong>{given('twin')}</strong> is correct. {heldNote(state)}
           </p>
@@ -242,6 +285,9 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
             {gotBackup && <>{given('backup')} is right. Let’s go back to the one before. </>}
             For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct
             answer is <strong>{show(shown.correct) + topic.suffix}</strong>.
+            {state.answers[shown.id as 'twin' | 'backup']?.outcome === 'wrong_rule' && (
+              <> That is what you get if you {topic.wrongDo}.</>
+            )}
           </p>
           {state.calculation && (
             <p className="border-l-4 border-ruler pl-3 break-words">

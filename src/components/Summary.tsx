@@ -1,27 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { resultOf, type FlowState } from '../../shared/flow'
+import type { FlowState } from '../../shared/flow'
+import { headline, story } from '../../shared/story'
 import { QUESTION_IDS, TOPICS, show, type TopicId } from '../../shared/topics'
 import { Explanation } from './Explanation'
 import { TopicList } from './TopicList'
 import { ScreenTitle, Verdict } from './ui'
 
 const NAMES = { first: 'First question', twin: 'Twin', backup: 'Second twin', final: 'Final question' }
-
-function headline(state: FlowState, finalCorrect: boolean): string {
-  switch (resultOf(state)) {
-    case 'held':
-      return finalCorrect
-        ? 'Your method held up every time'
-        : 'Your method held up on the twin, but not on the last one'
-    case 'broke':
-      return finalCorrect
-        ? 'One rule broke. The new one held up.'
-        : 'The rule broke, and the last question needs another look'
-    case 'unknown':
-      return finalCorrect ? 'You finished with a method that held up' : 'The last question needs another look'
-  }
-}
 
 export function Summary({
   state,
@@ -37,11 +23,12 @@ export function Summary({
   const finalCorrect = final?.outcome === 'correct'
   return (
     <div className="space-y-6">
-      <ScreenTitle>{headline(state, finalCorrect)}</ScreenTitle>
+      <ScreenTitle>{headline(state)}</ScreenTitle>
 
       <Card>
         <CardContent>
           <h2 className="text-2xl font-extrabold">What happened</h2>
+          <p className="mt-2">{story(state)}</p>
           {state.method && (
             <p className="mt-2 break-words">
               At the start you wrote: <strong>“{state.method}”</strong>
@@ -61,6 +48,9 @@ export function Summary({
                   <p className="text-base text-soft">
                     {NAMES[id]}: {question.short}
                   </p>
+                  {id === 'first' && state.firstTry && (
+                    <p>Your first try was {show(state.firstTry.value) + topic.suffix}.</p>
+                  )}
                   <Verdict good={right}>
                     {right
                       ? `You got ${show(given.value)}${topic.suffix}, and that is correct.`
