@@ -7,9 +7,9 @@
 /** The most each job can cost, in ten-thousandths of a dollar at gpt-6-luna's list price, rounded up. */
 export const COST = { coach: 9, match: 3, investigate: 18 } as const
 
-/** At most $0.50 a day in total, and $0.10 for one visitor. A class sharing one address fits in that. */
-export const DAILY_TOTAL = 5000
-export const DAILY_PER_VISITOR = 1000
+/** At most $1.00 a day in total, and $0.25 for one visitor, since a class or an office can share one address. */
+export const DAILY_TOTAL = 10_000
+export const DAILY_PER_VISITOR = 2500
 
 interface Day {
   date: string

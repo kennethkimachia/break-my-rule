@@ -186,7 +186,7 @@ To let the rule investigator work on it, fill in `names` and `named` with the qu
 - Student text is length-limited, sent to the model as data, and never rendered as HTML.
 - The browser sends only ids, the student's own input and the coach's earlier questions, all treated as untrusted. The Worker looks up questions and solutions itself.
 - AI routes are rate-limited per visitor and overall. An IPv6 block counts as one visitor.
-- AI has a daily budget of about $0.50 in total and $0.10 per visitor, reset at midnight UTC. It is checked before every call, and the app uses its written text once it runs out. To count visitors, the app stores a scrambled form of each address, which can't be linked from one day to the next, and wipes it at reset.
+- AI has a daily budget of about $1.00 in total and $0.25 per visitor, reset at midnight UTC. Each call is counted at the most it could cost, and checked before it is made, and the app uses its written text once it runs out. To count visitors, the app stores a scrambled form of each address, which can't be linked from one day to the next, and wipes it at reset.
 - A strict content security policy blocks scripts from anywhere else, and no other site can put the app in a frame.
 
 ## Limits
