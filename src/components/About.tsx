@@ -38,7 +38,10 @@ export function About({ onClear }: { onClear: () => void }) {
 
       <section className="space-y-3">
         <h2 className="text-2xl font-extrabold">Where AI is used</h2>
-        <p>AI proposes, code checks. AI never marks an answer or decides what comes next. It does three small jobs:</p>
+        <p>
+          AI proposes, code checks. AI never marks an answer or decides whether your method worked. It does three small
+          jobs:
+        </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>When a rule breaks, it can ask one or two short follow-up questions about why.</li>
           <li>It reads your one-line method to choose the wording of a follow-up.</li>
