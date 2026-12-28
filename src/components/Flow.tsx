@@ -1,7 +1,17 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { currentQuestion, progress, type FlowEvent, type FlowState, type Reply } from '../../shared/flow'
+import {
+  cleanText,
+  currentQuestion,
+  isVague,
+  progress,
+  type FlowEvent,
+  type FlowState,
+  type Reply,
+} from '../../shared/flow'
 import { TOPICS, show, type Question, type Topic, type TopicId } from '../../shared/topics'
+import { askMatch } from '../api'
+import { confirmLead, heldNote } from '../followups'
 import { BreakScreen } from './BreakScreen'
 import { Explanation } from './Explanation'
 import { ProgressRuler } from './ProgressRuler'
@@ -61,6 +71,15 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
 
   const { first, twin, backup } = topic.questions
   const given = (id: 'first' | 'twin' | 'backup') => show(state.answers[id]?.value ?? 0) + topic.suffix
+  const saveMethod = (text: string) => {
+    send({ type: 'method', text })
+    if (isVague(text)) return
+    // Runs while the student works on the twin. Nothing waits for it.
+    const method = cleanText(text)
+    void askMatch({ topicId: topic.id, method }).then((found) => {
+      if (found?.source === 'ai') send({ type: 'matched', method, label: found.label })
+    })
+  }
   const next = (label: string) => (
     <Button className="w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
       {label}
@@ -96,7 +115,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
               <TextForm
                 label="Your method, in one line"
                 submit="Next"
-                onSubmit={(text) => send({ type: 'method', text })}
+                onSubmit={saveMethod}
                 skip="Skip"
                 onSkip={() => send({ type: 'method', text: '' })}
               />
@@ -114,7 +133,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
               <TextForm
                 label="A few words is plenty"
                 submit="Next"
-                onSubmit={(text) => send({ type: 'method', text })}
+                onSubmit={saveMethod}
                 skip="Skip"
                 onSkip={() => send({ type: 'method', text: '' })}
               />
@@ -128,8 +147,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
         <div className="space-y-5">
           <ScreenTitle>Your method held up</ScreenTitle>
           <p>
-            <strong>{given('twin')}</strong> is correct. This twin was built to catch a common shortcut: if you{' '}
-            {topic.wrongDo}, you get {show(twin.wrong) + topic.suffix} here.
+            <strong>{given('twin')}</strong> is correct. {heldNote(state)}
           </p>
           {state.method && (
             <p className="border-l-4 border-ruler pl-3 break-words">
@@ -150,7 +168,7 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
         <div className="space-y-5">
           <ScreenTitle>It looks like you may have {topic.wrongDid}</ScreenTitle>
           <p>
-            You answered <strong>{given('twin')}</strong>. Is that what you did?
+            You answered <strong>{given('twin')}</strong>. {confirmLead(state)} Is that what you did?
           </p>
           <div className="flex flex-wrap gap-3">
             {replies.map(([reply, label]) => (

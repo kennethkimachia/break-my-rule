@@ -65,7 +65,7 @@ export type FlowEvent =
   | { type: 'coach_question'; question: string }
   | { type: 'show_rule'; note?: string }
   | { type: 'next' }
-  | { type: 'matched'; label: MatchLabel }
+  | { type: 'matched'; method: string; label: MatchLabel }
   | { type: 'idea'; formula: string }
   | { type: 'idea_reply'; reply: Reply }
 
@@ -190,7 +190,8 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
       return state
 
     case 'matched':
-      return { ...state, match: event.label }
+      // Ignore a late reply about words from an earlier attempt.
+      return state.method === event.method ? { ...state, match: event.label } : state
 
     case 'idea':
       return state.answers.twin?.outcome === 'other' ? { ...state, idea: event.formula } : state

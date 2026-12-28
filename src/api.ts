@@ -1,4 +1,4 @@
-import type { CoachRequest, CoachResponse } from '../shared/api'
+import type { CoachRequest, CoachResponse, MatchRequest, MatchResponse } from '../shared/api'
 
 /** A little longer than the Worker's own limit, to allow for a slow connection. */
 const TIMEOUT_MS = 10_000
@@ -21,3 +21,5 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 
 export const askCoach = (request: CoachRequest, signal: AbortSignal) =>
   post<CoachResponse>('/api/coach', request, signal)
+
+export const askMatch = (request: MatchRequest) => post<MatchResponse>('/api/match', request)

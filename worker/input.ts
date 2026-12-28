@@ -1,4 +1,4 @@
-import type { CoachRequest } from '../shared/api'
+import type { CoachRequest, MatchRequest } from '../shared/api'
 import { MAX_COACH_TURNS, MAX_TEXT_LENGTH, cleanText } from '../shared/flow'
 import { isTopicId } from '../shared/topics'
 
@@ -28,4 +28,10 @@ export function readCoach(body: unknown): CoachRequest | null {
     turns.push({ question, reply })
   }
   return { topicId: body.topicId, brokeOn: body.brokeOn, method, turns }
+}
+
+export function readMatch(body: unknown): MatchRequest | null {
+  if (!isObject(body) || !isTopicId(body.topicId)) return null
+  const method = text(body.method)
+  return method === null ? null : { topicId: body.topicId, method }
 }

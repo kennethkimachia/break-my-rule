@@ -99,9 +99,14 @@ describe('AI results only change wording', () => {
     let matched = start('averages')
     for (const step of steps) {
       plain = reduce(plain, step)
-      matched = reduce(reduce(matched, step), { type: 'matched', label })
+      matched = reduce(reduce(matched, step), { type: 'matched', method: 'added them, halved', label })
       expect({ ...matched, match: undefined }).toEqual({ ...plain, match: undefined })
     }
+  })
+
+  it('ignores a match for different words', () => {
+    const s = run('averages', answer(70), method('added them, halved'))
+    expect(reduce(s, { type: 'matched', method: 'something else', label: 'other' })).toBe(s)
   })
 
   it('stops the coach after three questions', () => {

@@ -1,7 +1,8 @@
 import { Hono, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { coach } from './coach'
-import { readCoach } from './input'
+import { readCoach, readMatch } from './input'
+import { match } from './matcher'
 
 export interface Env {
   /** Set with `wrangler secret put OPENAI_API_KEY`. The app works without it. */
@@ -33,6 +34,12 @@ app.post('/api/coach', small, limited, async (c) => {
   const request = readCoach(await c.req.json().catch(() => null))
   if (!request) return c.json({ error: 'bad_request' }, 400)
   return c.json(await coach(request, c.env.OPENAI_API_KEY))
+})
+
+app.post('/api/match', small, limited, async (c) => {
+  const request = readMatch(await c.req.json().catch(() => null))
+  if (!request) return c.json({ error: 'bad_request' }, 400)
+  return c.json(await match(request, c.env.OPENAI_API_KEY))
 })
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
