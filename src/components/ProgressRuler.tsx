@@ -7,7 +7,11 @@ export function ProgressRuler({ at, done }: { at: number; done: boolean }) {
         const past = i < at || done
         const here = i === at && !done
         return (
-          <li key={mark} aria-current={here ? 'step' : undefined} className="pl-1.5 text-[0.9rem] leading-tight whitespace-nowrap sm:pl-3 sm:text-base">
+          <li
+            key={mark}
+            aria-current={here ? 'step' : undefined}
+            className="pl-1.5 text-[0.9rem] leading-tight whitespace-nowrap sm:pl-3 sm:text-base"
+          >
             <span className={here ? 'border-b-4 border-ink font-extrabold' : ''}>{mark}</span>
             {past && (
               <>

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { currentQuestion, progress, type FlowEvent, type FlowState, type Reply } from '../../shared/flow'
 import { TOPICS, show, type Question, type Topic, type TopicId } from '../../shared/topics'
 import { BreakScreen } from './BreakScreen'
@@ -30,18 +32,25 @@ export function Flow(props: FlowProps) {
   )
 }
 
-const TITLES = { first: 'Start with this one', twin: 'Now try its twin', backup: 'Let’s check with another one', final: 'One last question' }
+const TITLES = {
+  first: 'Start with this one',
+  twin: 'Now try its twin',
+  backup: 'Let’s check with another one',
+  final: 'One last question',
+}
 
 function QuestionScreen({ question, topic, send }: { question: Question; topic: Topic; send: FlowProps['send'] }) {
   return (
     <>
       <ScreenTitle>{TITLES[question.id]}</ScreenTitle>
       {question.id === 'twin' && <p className="mt-3">Use the same method you used before.</p>}
-      <div className="panel mt-5">
-        <p className="text-xl leading-relaxed">{question.prompt}</p>
-        {question.tex && <Maths tex={question.tex} className="mt-3 text-2xl" />}
-        <AnswerForm topic={topic} onAnswer={(value) => send({ type: 'answer', value })} />
-      </div>
+      <Card className="mt-5">
+        <CardContent>
+          <p className="text-xl leading-relaxed">{question.prompt}</p>
+          {question.tex && <Maths tex={question.tex} className="mt-3 text-2xl" />}
+          <AnswerForm topic={topic} onAnswer={(value) => send({ type: 'answer', value })} />
+        </CardContent>
+      </Card>
     </>
   )
 }
@@ -53,9 +62,9 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
   const { first, twin, backup } = topic.questions
   const given = (id: 'first' | 'twin' | 'backup') => show(state.answers[id]?.value ?? 0) + topic.suffix
   const next = (label: string) => (
-    <button className="button button-main w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
+    <Button className="w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
       {label}
-    </button>
+    </Button>
   )
 
   switch (state.stage) {
@@ -70,7 +79,9 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
           <Explanation topic={topic} question={first} title="How it works" />
           <section>
             <h2 className="text-2xl font-extrabold">Try another topic</h2>
-            <p className="mt-1 mb-3">The next step here tests a method that already worked, so pick a different topic for now.</p>
+            <p className="mt-1 mb-3">
+              The next step here tests a method that already worked, so pick a different topic for now.
+            </p>
             <TopicList open={open} except={topic.id} />
           </section>
         </div>
@@ -80,15 +91,17 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
       return (
         <>
           <ScreenTitle>{given('first')} is correct. How did you get that?</ScreenTitle>
-          <div className="panel mt-5">
-            <TextForm
-              label="Your method, in one line"
-              submit="Next"
-              onSubmit={(text) => send({ type: 'method', text })}
-              skip="Skip"
-              onSkip={() => send({ type: 'method', text: '' })}
-            />
-          </div>
+          <Card className="mt-5">
+            <CardContent>
+              <TextForm
+                label="Your method, in one line"
+                submit="Next"
+                onSubmit={(text) => send({ type: 'method', text })}
+                skip="Skip"
+                onSkip={() => send({ type: 'method', text: '' })}
+              />
+            </CardContent>
+          </Card>
         </>
       )
 
@@ -96,15 +109,17 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
       return (
         <>
           <ScreenTitle>What did you do first with the numbers?</ScreenTitle>
-          <div className="panel mt-5">
-            <TextForm
-              label="A few words is plenty"
-              submit="Next"
-              onSubmit={(text) => send({ type: 'method', text })}
-              skip="Skip"
-              onSkip={() => send({ type: 'method', text: '' })}
-            />
-          </div>
+          <Card className="mt-5">
+            <CardContent>
+              <TextForm
+                label="A few words is plenty"
+                submit="Next"
+                onSubmit={(text) => send({ type: 'method', text })}
+                skip="Skip"
+                onSkip={() => send({ type: 'method', text: '' })}
+              />
+            </CardContent>
+          </Card>
         </>
       )
 
@@ -139,9 +154,14 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
           </p>
           <div className="flex flex-wrap gap-3">
             {replies.map(([reply, label]) => (
-              <button key={reply} className="button button-plain min-w-24" onClick={() => send({ type: 'confirm', reply })}>
+              <Button
+                key={reply}
+                variant="outline"
+                className="min-w-24"
+                onClick={() => send({ type: 'confirm', reply })}
+              >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -155,15 +175,17 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
           <p className="mt-3">
             You got <strong>{given('twin')}</strong> for “{twin.short}”.
           </p>
-          <div className="panel mt-5">
-            <TextForm
-              label="Type the calculation you did"
-              submit="Next"
-              onSubmit={(text) => send({ type: 'calculation', text })}
-              skip="Skip"
-              onSkip={() => send({ type: 'calculation', text: '' })}
-            />
-          </div>
+          <Card className="mt-5">
+            <CardContent>
+              <TextForm
+                label="Type the calculation you did"
+                submit="Next"
+                onSubmit={(text) => send({ type: 'calculation', text })}
+                skip="Skip"
+                onSkip={() => send({ type: 'calculation', text: '' })}
+              />
+            </CardContent>
+          </Card>
         </>
       )
 
@@ -178,8 +200,8 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
           <ScreenTitle>{gotBackup ? 'That one is correct' : 'Here is how this one works'}</ScreenTitle>
           <p>
             {gotBackup && <>{given('backup')} is right. Let’s go back to the one before. </>}
-            For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct answer is{' '}
-            <strong>{show(shown.correct) + topic.suffix}</strong>.
+            For “{shown.short}”, you answered <strong>{given(gotBackup ? 'twin' : 'backup')}</strong>. The correct
+            answer is <strong>{show(shown.correct) + topic.suffix}</strong>.
           </p>
           <Explanation topic={topic} question={shown} title="A rule that holds" />
           {next('Try it on one last question')}

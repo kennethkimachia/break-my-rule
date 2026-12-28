@@ -65,12 +65,23 @@ describe('parseAnswer', () => {
     expect(parseAnswer(raw)).toBe(value)
   })
 
-  it.each(['', ' ', 'seventy', '7 5', '1,00', '1/0', '7e5', '70 or 75', '60+80', '9^99', 'NaN', 'Infinity', '1'.repeat(30)])(
-    'rejects %j',
-    (raw) => {
-      expect(parseAnswer(raw)).toBeNull()
-    },
-  )
+  it.each([
+    '',
+    ' ',
+    'seventy',
+    '7 5',
+    '1,00',
+    '1/0',
+    '7e5',
+    '70 or 75',
+    '60+80',
+    '9^99',
+    'NaN',
+    'Infinity',
+    '1'.repeat(30),
+  ])('rejects %j', (raw) => {
+    expect(parseAnswer(raw)).toBeNull()
+  })
 })
 
 describe('classify', () => {

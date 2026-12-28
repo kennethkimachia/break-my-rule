@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import 'katex/dist/katex.min.css';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+/* The app is light only. This keeps shadcn's dark styles switched off. */
+@custom-variant dark (&:is(.dark *));
 
 @theme {
   --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -18,19 +23,38 @@
   --color-broke-pale: #fdeae6;
 }
 
+/* shadcn's tokens, mapped to the palette above. */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-card-foreground: var(--color-ink);
+  --color-primary: var(--color-ink);
+  --color-primary-foreground: #ffffff;
+  --color-muted: var(--color-ruler-pale);
+  --color-muted-foreground: var(--color-soft);
+  --color-destructive: var(--color-broke);
+  --color-border: var(--color-line);
+  --color-input: var(--color-soft);
+  --color-ring: var(--color-ink);
+}
+
 @layer base {
   html {
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-line) transparent;
   }
   body {
-    @apply min-h-dvh bg-paper font-sans text-lg leading-relaxed text-ink;
+    @apply min-h-dvh bg-background font-sans text-lg leading-relaxed text-foreground;
     background-image:
       linear-gradient(var(--color-grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
     background-size: 28px 28px;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     text-wrap: balance;
   }
   :focus-visible {
@@ -41,30 +65,15 @@
   h1:focus {
     outline: none;
   }
-  button {
+  * {
+    @apply border-border;
+  }
+  button:not(:disabled) {
     cursor: pointer;
   }
 }
 
 @layer components {
-  .button {
-    @apply inline-flex min-h-12 items-center justify-center rounded-md border-2 border-ink px-5 py-2 text-center font-bold;
-  }
-  .button-main {
-    @apply bg-ink text-white hover:bg-held;
-  }
-  .button-plain {
-    @apply bg-card text-ink hover:bg-ruler-pale;
-  }
-  .button:disabled {
-    @apply cursor-default opacity-60;
-  }
-  .panel {
-    @apply rounded-lg border border-line bg-card p-4 sm:p-6;
-  }
-  .field {
-    @apply w-full rounded-md border-2 border-soft bg-card px-3 py-2 text-lg placeholder:text-soft;
-  }
   .link {
     @apply font-bold underline decoration-2 underline-offset-4 hover:decoration-4;
   }
@@ -75,12 +84,22 @@
     background-image:
       repeating-linear-gradient(90deg, var(--color-ink) 0 1.5px, transparent 1.5px 50px),
       repeating-linear-gradient(90deg, var(--color-ink) 0 1px, transparent 1px 10px);
-    background-size: 100% 14px, 100% 7px;
+    background-size:
+      100% 14px,
+      100% 7px;
     background-position: 8px 0;
     background-repeat: no-repeat;
   }
   .ruler-long {
-    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 28%, calc(100% - 3px) 46%, calc(100% - 18px) 70%, calc(100% - 7px) 100%, 0 100%);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      calc(100% - 14px) 28%,
+      calc(100% - 3px) 46%,
+      calc(100% - 18px) 70%,
+      calc(100% - 7px) 100%,
+      0 100%
+    );
   }
   .ruler-end {
     clip-path: polygon(14px 0, 100% 0, 100% 100%, 7px 100%, 0 70%, 15px 46%, 3px 28%);

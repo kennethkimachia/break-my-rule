@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { show, type Picture as PictureData } from '../../shared/topics'
 
 const FACES = [1, 2, 3, 4, 5, 6]
@@ -21,7 +22,11 @@ function Bar({ picture }: { picture: Extract<PictureData, { kind: 'bar' }> }) {
     <>
       <div className="mt-2 flex h-10 overflow-hidden rounded border-2 border-ink" aria-hidden="true">
         {picture.parts.map((part, i) => (
-          <div key={part.label} className={i > 0 ? 'border-l-2 border-ink' : ''} style={{ ...style(i), flex: `${part.size} 0 0` }} />
+          <div
+            key={part.label}
+            className={i > 0 ? 'border-l-2 border-ink' : ''}
+            style={{ ...style(i), flex: `${part.size} 0 0` }}
+          />
         ))}
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-base">
@@ -42,41 +47,47 @@ function Faces({ picture }: { picture: Extract<PictureData, { kind: 'faces' }> }
     { label: picture.bLabel, faces: picture.b },
   ]
   return (
-    <table className="mt-2 w-full border-collapse text-center text-base">
-      <thead>
-        <tr>
-          <th scope="col" className="border border-line bg-card p-1 text-left font-normal">
+    <Table className="mt-2 border-collapse text-center">
+      <TableHeader>
+        <TableRow>
+          <TableHead
+            scope="col"
+            className="border border-line bg-card h-auto p-1.5 text-left font-normal whitespace-normal"
+          >
             Face
-          </th>
+          </TableHead>
           {FACES.map((f) => (
-            <th
+            <TableHead
               key={f}
               scope="col"
-              className={`border border-line p-1 ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
+              className={`h-auto border border-line p-1.5 text-center ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
             >
               {f}
-            </th>
+            </TableHead>
           ))}
-        </tr>
-      </thead>
-      <tbody>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row" className="border border-line bg-card p-1 text-left font-normal">
+          <TableRow key={row.label}>
+            <TableHead
+              scope="row"
+              className="border border-line bg-card h-auto p-1.5 text-left font-normal whitespace-normal"
+            >
               {row.label}
-            </th>
+            </TableHead>
             {FACES.map((f) => (
-              <td
+              <TableCell
                 key={f}
-                className={`border border-line p-1 font-bold ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
+                className={`border border-line p-1.5 font-bold ${picture.a.includes(f) && picture.b.includes(f) ? 'bg-ruler' : 'bg-card'}`}
               >
                 {row.faces.includes(f) ? <span aria-label="yes">✓</span> : <span className="sr-only">no</span>}
-              </td>
+              </TableCell>
             ))}
-          </tr>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -93,7 +104,8 @@ function Line({ picture }: { picture: Extract<PictureData, { kind: 'line' }> }) 
   const height = (high - low) * tall
   const cross = -intercept / slope
   const inside = cross > from && cross < to
-  const triangle = (a: number, b: number) => `${px(a)},${py(0)} ${px(b)},${py(0)} ${px(a === cross ? b : a)},${py(y(a === cross ? b : a))}`
+  const triangle = (a: number, b: number) =>
+    `${px(a)},${py(0)} ${px(b)},${py(0)} ${px(a === cross ? b : a)},${py(y(a === cross ? b : a))}`
   const below = inside ? ((cross - from) * Math.abs(y(from))) / 2 : 0
   const above = ((to - Math.max(from, cross)) * y(to)) / 2
   const description = inside
@@ -112,7 +124,17 @@ function Line({ picture }: { picture: Extract<PictureData, { kind: 'line' }> }) 
       <line x1="10" x2={width - 10} y1={py(0)} y2={py(0)} stroke="#14312c" strokeWidth="1.5" />
       <line x1={px(from)} y1={py(y(from))} x2={px(to)} y2={py(y(to))} stroke="#14312c" strokeWidth="3" />
       {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((x) => (
-        <text key={x} x={px(x)} y={py(0) + 15} fontSize="12" textAnchor="middle" fill="#14312c" stroke="#fff" strokeWidth="4" paintOrder="stroke">
+        <text
+          key={x}
+          x={px(x)}
+          y={py(0) + 15}
+          fontSize="12"
+          textAnchor="middle"
+          fill="#14312c"
+          stroke="#fff"
+          strokeWidth="4"
+          paintOrder="stroke"
+        >
           {x}
         </text>
       ))}

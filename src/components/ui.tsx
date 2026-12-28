@@ -1,3 +1,7 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Check, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import maths from 'virtual:maths'
 import { MAX_ANSWER_LENGTH, parseAnswer } from '../../shared/answers'
@@ -22,7 +26,9 @@ export function ScreenTitle({ children }: { children: ReactNode }) {
 export function Maths({ tex, className = '' }: { tex: string; className?: string }) {
   const html = maths[tex]
   if (!html) return <p className={className}>{tex}</p>
-  return <div className={`overflow-x-auto overflow-y-hidden py-1 ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
+  return (
+    <div className={`overflow-x-auto overflow-y-hidden py-1 ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
+  )
 }
 
 export function AnswerForm({ topic, onAnswer }: { topic: Topic; onAnswer: (value: number) => void }) {
@@ -47,14 +53,15 @@ export function AnswerForm({ topic, onAnswer }: { topic: Topic; onAnswer: (value
 
   return (
     <form onSubmit={submit} noValidate className="mt-5">
-      <label htmlFor={id} className="font-bold">
-        Your answer{topic.unit && <span className="font-normal text-soft"> ({topic.unit === '%' ? 'percent' : topic.unit})</span>}
-      </label>
+      <Label htmlFor={id}>
+        Your answer
+        {topic.unit && <span className="font-normal text-soft"> ({topic.unit === '%' ? 'percent' : topic.unit})</span>}
+      </Label>
       <div className="mt-1 flex gap-3">
-        <input
+        <Input
           ref={input}
           id={id}
-          className="field max-w-48"
+          className="max-w-48"
           value={raw}
           onChange={(e) => {
             setRaw(e.target.value)
@@ -66,9 +73,13 @@ export function AnswerForm({ topic, onAnswer }: { topic: Topic; onAnswer: (value
           aria-invalid={error !== ''}
           aria-describedby={`${id}-help`}
         />
-        <button className="button button-main">Check</button>
+        <Button type="submit">Check</Button>
       </div>
-      <p id={`${id}-help`} role={error ? 'alert' : undefined} className={`mt-2 text-base ${error ? 'font-bold text-broke' : 'text-soft'}`}>
+      <p
+        id={`${id}-help`}
+        role={error ? 'alert' : undefined}
+        className={`mt-2 text-base ${error ? 'font-bold text-broke' : 'text-soft'}`}
+      >
         {error || topic.answerHint}
       </p>
     </form>
@@ -97,12 +108,10 @@ export function TextForm({ label, submit, onSubmit, skip, onSkip, busy = false }
         setText('')
       }}
     >
-      <label htmlFor={id} className="font-bold">
-        {label}
-      </label>
-      <input
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         id={id}
-        className="field mt-2"
+        className="mt-2"
         value={text}
         onChange={(e) => setText(e.target.value)}
         maxLength={MAX_TEXT_LENGTH}
@@ -113,12 +122,12 @@ export function TextForm({ label, submit, onSubmit, skip, onSkip, busy = false }
         Please don’t type your name or personal details.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button className="button button-main" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {submit}
-        </button>
-        <button type="button" className="button button-plain" onClick={onSkip}>
+        </Button>
+        <Button variant="outline" onClick={onSkip}>
           {skip}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -127,8 +136,12 @@ export function TextForm({ label, submit, onSubmit, skip, onSkip, busy = false }
 /** A tick or cross that always comes with words, never colour alone. */
 export function Verdict({ good, children }: { good: boolean; children: ReactNode }) {
   return (
-    <p className={`flex items-baseline gap-2 font-bold ${good ? 'text-held' : 'text-broke'}`}>
-      <span aria-hidden="true">{good ? '✓' : '✗'}</span>
+    <p className={`flex gap-2 font-bold ${good ? 'text-held' : 'text-broke'}`}>
+      {good ? (
+        <Check className="mt-1 size-5 shrink-0" strokeWidth={3} aria-hidden />
+      ) : (
+        <X className="mt-1 size-5 shrink-0" strokeWidth={3} aria-hidden />
+      )}
       <span>{children}</span>
     </p>
   )

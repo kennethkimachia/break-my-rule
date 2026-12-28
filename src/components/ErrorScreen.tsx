@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Component, type ReactNode } from 'react'
 import { clear } from '../storage'
 
@@ -15,15 +16,15 @@ export class ErrorScreen extends Component<{ children: ReactNode }, { failed: bo
       <main className="mx-auto max-w-xl p-6">
         <h1 className="text-3xl font-extrabold">This page stopped working</h1>
         <p className="mt-3">Starting again clears the progress saved in this browser and usually fixes it.</p>
-        <button
-          className="button button-main mt-5"
+        <Button
+          className="mt-5"
           onClick={() => {
             clear()
             location.assign('/')
           }}
         >
           Start again
-        </button>
+        </Button>
       </main>
     )
   }

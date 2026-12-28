@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import katex from 'katex'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { QUESTION_IDS, TOPICS, TOPIC_IDS } from './shared/topics.ts'
 
@@ -31,5 +32,6 @@ function prerenderedMaths(): Plugin {
 
 export default defineConfig({
   plugins: [prerenderedMaths(), react(), tailwindcss()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { proxy: { '/api': 'http://localhost:8787' } },
 })

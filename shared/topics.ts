@@ -154,7 +154,8 @@ const averages = defineTopic<AveragesInput>({
         `That is ${show(totalA + totalB)} marks shared between ${people} students: ${show(totalA + totalB)} ÷ ${people} = ${show((totalA + totalB) / people)}.`,
       ],
       stepsTex: `\\frac{${i.countA} \\times ${i.averageA} + ${i.countB} \\times ${i.averageB}}{${i.countA} + ${i.countB}} = ${(totalA + totalB) / people}`,
-      whyQuestion: 'Look at both questions. What changed about the two classes, and which way would that pull the average?',
+      whyQuestion:
+        'Look at both questions. What changed about the two classes, and which way would that pull the average?',
       why: same
         ? 'Both classes were the same size, so each average counted equally.'
         : `${bigger} has more students, so its marks pull the overall average towards its own.`,

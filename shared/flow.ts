@@ -112,7 +112,11 @@ const STUCK =
   /^(i'?m |im |i am )?(so |really |still )?(stuck|lost|confused|idk|dunno|no idea|not sure|(i )?(don'?t|dont|do not) (know|get it|understand)( it| this| why)?|help( me)?|\?+)$/
 
 export function isStuck(text: string): boolean {
-  const t = cleanText(text).toLowerCase().replace(/’/g, "'").replace(/[.!,]+/g, '').trim()
+  const t = cleanText(text)
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .replace(/[.!,]+/g, '')
+    .trim()
   return t === '' || STUCK.test(t)
 }
 

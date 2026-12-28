@@ -68,9 +68,12 @@ describe('asking for the method', () => {
   it('keeps the clearer reply as the student’s words', () => {
     expect(run('averages', answer(70), method(''), method('added 60 and 80')).method).toBe('added 60 and 80')
   })
-  it.each(['', '  ', 'idk', 'I guessed', "I don't know.", 'maths', 'in my head', 'easy', 'dunno!'])('%j is vague', (t) => {
-    expect(isVague(t)).toBe(true)
-  })
+  it.each(['', '  ', 'idk', 'I guessed', "I don't know.", 'maths', 'in my head', 'easy', 'dunno!'])(
+    '%j is vague',
+    (t) => {
+      expect(isVague(t)).toBe(true)
+    },
+  )
   it.each(['60+80/2', 'added them up', 'multiplied the powers', 'halfway between', '4'])('%j is not vague', (t) => {
     expect(isVague(t)).toBe(false)
   })
@@ -86,7 +89,12 @@ describe('asking for the method', () => {
 describe('AI results only change wording', () => {
   const labels = ['correct_rule', 'wrong_rule', 'other', 'unclear'] as const
   it.each(labels)('a "%s" match never moves the student or changes an outcome', (label) => {
-    const steps = [answer(70), method('added them, halved'), answer(70), { type: 'confirm', reply: 'yes' }] as FlowEvent[]
+    const steps = [
+      answer(70),
+      method('added them, halved'),
+      answer(70),
+      { type: 'confirm', reply: 'yes' },
+    ] as FlowEvent[]
     let plain = start('averages')
     let matched = start('averages')
     for (const step of steps) {

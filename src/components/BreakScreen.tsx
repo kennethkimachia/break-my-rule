@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { useEffect, useRef } from 'react'
 import { isStuck, type FlowEvent, type FlowState } from '../../shared/flow'
 import { TOPICS, show } from '../../shared/topics'
@@ -51,47 +53,49 @@ export function BreakScreen({ state, send }: { state: FlowState; send: (event: F
         }}
       />
 
-      <section className="panel space-y-4" aria-label="Why did it break?" aria-live="polite">
-        <h2 className="text-2xl font-extrabold">Why did it break?</h2>
-        {state.coach.map((turn, i) => (
-          <div key={i} className="space-y-3">
-            {(turn.reply !== undefined || state.ruleShown) && <p>{turn.question}</p>}
-            {turn.reply && (
-              <p className="border-l-4 border-ruler pl-3 break-words">
-                <span className="block text-base text-soft">You said</span>
-                {turn.reply}
+      <Card aria-live="polite">
+        <CardContent className="space-y-4">
+          <h2 className="text-2xl font-extrabold">Why did it break?</h2>
+          {state.coach.map((turn, i) => (
+            <div key={i} className="space-y-3">
+              {(turn.reply !== undefined || state.ruleShown) && <p>{turn.question}</p>}
+              {turn.reply && (
+                <p className="border-l-4 border-ruler pl-3 break-words">
+                  <span className="block text-base text-soft">You said</span>
+                  {turn.reply}
+                </p>
+              )}
+            </div>
+          ))}
+          {!state.ruleShown && waiting && (
+            <TextForm
+              key={state.coach.length}
+              label={state.coach.at(-1)?.question}
+              submit="Send"
+              onSubmit={reply}
+              skip="Show me why"
+              onSkip={() => send({ type: 'show_rule' })}
+            />
+          )}
+          {state.ruleShown && (
+            <div ref={reason} tabIndex={-1} className="space-y-3 border-t border-line pt-4 outline-none">
+              <p>
+                <strong>Why it worked the first time.</strong> {first.why}
               </p>
-            )}
-          </div>
-        ))}
-        {!state.ruleShown && waiting && (
-          <TextForm
-            key={state.coach.length}
-            label={state.coach.at(-1)?.question}
-            submit="Send"
-            onSubmit={reply}
-            skip="Show me why"
-            onSkip={() => send({ type: 'show_rule' })}
-          />
-        )}
-        {state.ruleShown && (
-          <div ref={reason} tabIndex={-1} className="space-y-3 border-t border-line pt-4 outline-none">
-            <p>
-              <strong>Why it worked the first time.</strong> {first.why}
-            </p>
-            <p>
-              <strong>Why it broke.</strong> {broke.why}
-            </p>
-          </div>
-        )}
-      </section>
+              <p>
+                <strong>Why it broke.</strong> {broke.why}
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {state.ruleShown && (
         <>
           <Explanation topic={topic} question={broke} title="A rule that holds" />
-          <button className="button button-main w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
+          <Button className="w-full sm:w-auto" onClick={() => send({ type: 'next' })}>
             Try it on one last question
-          </button>
+          </Button>
         </>
       )}
     </div>
