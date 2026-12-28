@@ -116,3 +116,11 @@ describe('describing practice', () => {
     expect(headline(state).includes('got a new one right')).toBe(outcomes.at(-1) === 'correct')
   })
 })
+
+describe('students who cannot explain their method', () => {
+  it.each(['method', 'probe'])('offers a quiet way on from the %s screen', (stage) => {
+    const html = render(everyStep('averages').find((s) => s.to.stage === stage)!.to)
+    expect(html).toContain('I’m not sure how to explain it')
+    expect(html).not.toContain('>Skip<')
+  })
+})

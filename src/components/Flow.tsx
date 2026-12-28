@@ -197,7 +197,8 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
                 label="Your method, in one line"
                 submit="Next"
                 onSubmit={saveMethod}
-                skip="Skip"
+                skip="I’m not sure how to explain it"
+                quietSkip
                 onSkip={() => send({ type: 'method', text: '' })}
               />
             </CardContent>
@@ -215,7 +216,8 @@ function Screen({ state, send, open, restart, topic }: FlowProps & { topic: Topi
                 label="A few words is plenty"
                 submit="Next"
                 onSubmit={saveMethod}
-                skip="Skip"
+                skip="I’m not sure how to explain it"
+                quietSkip
                 onSkip={() => send({ type: 'method', text: '' })}
               />
             </CardContent>

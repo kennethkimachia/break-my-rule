@@ -72,6 +72,14 @@ const paths = {
     [null, 'Try it on one last question', 'One last question'],
     ['80', 'Check', 'You finished with a method that held up'],
   ],
+  'could not explain': [
+    [null, 'Averages', 'Start with this one'],
+    ['70', 'Check', 'How did you get that?'],
+    [null, 'I’m not sure how to explain it', 'What did you do first with the numbers?'],
+    [null, 'I’m not sure how to explain it', 'Now try its twin'],
+    ['70', 'Check', 'Is that what you did?'],
+    [null, 'Yes', 'This rule broke here'],
+  ],
   'missed first, method held': [
     [null, 'Averages', 'Start with this one'],
     ['12', 'Check', 'Check your working and try once more.'],

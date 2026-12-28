@@ -105,12 +105,14 @@ interface TextFormProps {
   onSubmit: (text: string) => void
   /** Label for the button that moves on without writing anything. */
   skip: string
+  /** Shows it as a text link, so writing something is the obvious choice. */
+  quietSkip?: boolean
   onSkip: () => void
   /** Move the cursor here when the box appears. */
   focus?: boolean
 }
 
-export function TextForm({ label, submit, onSubmit, skip, onSkip, focus = false }: TextFormProps) {
+export function TextForm({ label, submit, onSubmit, skip, quietSkip = false, onSkip, focus = false }: TextFormProps) {
   const [text, setText] = useState('')
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -139,9 +141,13 @@ export function TextForm({ label, submit, onSubmit, skip, onSkip, focus = false 
       <p id={`${id}-privacy`} className="mt-2 text-base text-soft">
         Please don’t type your name or personal details.
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="submit">{submit}</Button>
-        <Button variant="outline" onClick={onSkip}>
+        <Button
+          variant={quietSkip ? 'link' : 'outline'}
+          className={quietSkip ? 'h-auto min-h-11 px-0 text-base font-normal text-soft underline' : ''}
+          onClick={onSkip}
+        >
           {skip}
         </Button>
       </div>

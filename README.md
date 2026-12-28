@@ -154,7 +154,7 @@ Errors: `400` for bad input, `403` for requests from another site, `413` for mor
 
 ```bash
 npm run check        # type-checks, tests and build, at the same time
-npm run live-check   # walks eight student paths through the live site in Chrome
+npm run live-check   # walks nine student paths through the live site in Chrome
 npm run live-check -- http://localhost:8787 --ai   # local site, plus the AI rule investigator
 ```
 
