@@ -1,10 +1,16 @@
 # Break My Rule
 
-**A right answer can come from a wrong rule. This app finds out by asking a second question.**
+A correct answer doesn't always mean a student understands. Wrong rules can produce right answers, so the gap stays hidden until the maths gets harder. Break My Rule tests the method behind the answer, shows students where a faulty rule fails, and helps them build one that works.
 
-Live: https://break-my-rule.kimachiakenneth.workers.dev
+**Try it: https://break-my-rule.kimachiakenneth.workers.dev**
 
 Built for ConstructEd 2026 by Kenneth Kimachia.
+
+| The twin | The rule breaks | A rule we didn't list |
+| --- | --- | --- |
+| ![A second question about a spam filter, with different numbers](docs/twin.png) | ![The student's own words on a snapped ruler, above the question where the rule worked and the one where it broke](docs/rule-broke.png) | ![A formula suggested by AI, shown giving both of the student's answers](docs/unlisted-rule.png) |
+
+**Contents:** [The problem](#the-problem) · [How it works](#how-it-works) · [The questions](#the-questions) · [AI proposes, code checks](#ai-proposes-code-checks) · [Code map](#code-map) · [Setup](#setup) · [Deploy](#deploy) · [API](#api) · [Tests](#tests) · [Add a topic](#add-a-topic) · [Privacy and safety](#privacy-and-safety) · [Limits](#limits)
 
 ## The problem
 
@@ -19,7 +25,41 @@ A student who only sees the first question is marked right and keeps the wrong r
 3. They get the twin: a near-identical question where the wrong rule fails.
 4. If the rule breaks, they see their own words beside both results, work out why, and try a final question. If it holds, they go straight to the final question.
 
-There are six topics, from age 13 to college: averages, powers, average speed, counting with "or", area under a line, and a spam filter.
+```mermaid
+flowchart TD
+  A["First question"] -->|wrong| B["Explanation, then pick another topic"]
+  A -->|correct| C["How did you get that?"]
+  C --> D["The twin"]
+  D -->|correct| E["Your method held up"]
+  D -->|matches the wrong rule| F["Is that what you did?"]
+  D -->|anything else| G["Second twin"]
+  F -->|yes| H["This rule broke here"]
+  F -->|no or not sure| I["What calculation did you do?"]
+  I --> G
+  G -->|matches the wrong rule| H
+  G -->|anything else| J["Explanation"]
+  E --> K["Final question"]
+  H --> K
+  J --> K
+  K --> L["Summary"]
+```
+
+The twin is given to everyone who gets the first question right, and nothing before it hints at whether their method is sound. A weak explanation is never marked down.
+
+## The questions
+
+Each cell shows the correct answer, then the wrong rule's answer. They match on the first question and differ on every other one.
+
+| Topic | Level | Wrong rule | First | Twin | Second twin | Final |
+| --- | --- | --- | --- | --- | --- | --- |
+| Averages | Ages 13–14 | Average the averages | 70 / 70 | 75 / 70 | 60 / 70 | 80 / 70 |
+| Powers | Ages 14–16 | Multiply the powers | 16 / 16 | 32 / 64 | 243 / 729 | 128 / 4096 |
+| Average speed | Ages 14–16 | Average the speeds | 50 / 50 | 48 / 50 | 30 / 40 | 40 / 45 |
+| Counting with "or" | Ages 16–18 | Add the two counts | 2 / 2 | 4 / 5 | 5 / 7 | 5 / 6 |
+| Area under a line | College | Area is just the integral | 8 / 8 | 4 / 0 | 8 / 0 | 5 / 4 |
+| The spam filter | College | The filter's accuracy is the answer | 90 / 90 | 50 / 90 | 50 / 80 | 75 / 90 |
+
+The app works out both numbers from each question's inputs. They are not stored.
 
 ## AI proposes, code checks
 
@@ -43,8 +83,12 @@ AI tools are used to help work out which rule a student may have used.
 | `shared/answers.ts` | Reads what a student typed (`75`, `75.0`, `75%`) and classifies it |
 | `shared/flow.ts` | The whole student flow as a pure state machine |
 | `shared/formula.ts` | The formula parser. No `eval` or `Function` |
-| `worker/` | The Hono API on Cloudflare Workers |
+| `shared/api.ts` | The messages the browser and the Worker send each other |
+| `worker/` | The Hono API on Cloudflare Workers, with one file for each AI job |
 | `src/` | The React app, with shadcn components. KaTeX runs at build time, so students don't download it |
+| `src/followups.ts` | The only place the explanation matcher's label is used |
+| `tests/` | Vitest tests |
+| `scripts/` | The all-in-one check and the live browser check |
 
 ## Setup
 
@@ -58,12 +102,33 @@ npm run dev:worker   # the whole app at http://localhost:8787
 
 To work on the screens with live reload, also run `npm run dev` in a second terminal.
 
-AI is optional. To turn it on locally, create `.dev.vars` (ignored by git) containing `OPENAI_API_KEY=your-key`. For a deployed Worker:
+AI is optional. To turn it on locally, create a file called `.dev.vars` containing `OPENAI_API_KEY=your-key`, then restart the Worker. Git ignores this file. Never commit it.
+
+## Deploy
+
+One Cloudflare Worker serves both the app and the API. The settings are in `wrangler.jsonc`.
 
 ```bash
-npx wrangler secret put OPENAI_API_KEY
-npm run deploy
+npx wrangler login                       # once
+npm run deploy                           # runs every check first, then deploys
+npx wrangler secret put OPENAI_API_KEY   # optional, turns on AI
+npm run live-check -- https://your-worker.workers.dev
 ```
+
+For a few seconds after a deploy, some requests can still reach the old version. If a page looks broken, reload it.
+
+## API
+
+The AI routes take JSON by `POST` and only accept requests from the app's own pages. If AI is off, slow or gives a bad reply, they return `{ "source": "fallback" }` and the app uses its written text.
+
+| Route | Sends | Returns |
+| --- | --- | --- |
+| `/api/coach` | Topic, which twin broke, the student's method, and the questions and replies so far | `move` (`ask` or `show_rule`) and `message` |
+| `/api/match` | Topic and the student's method | `label` |
+| `/api/investigate` | Topic, method, and the answers to the first question and the twin | `formula` |
+| `/api/health` (`GET`) | Nothing | `ok`, and `ai`, which is true when a key is set |
+
+Errors: `400` for bad input, `403` for requests from another site, `413` for more than 8 KB, `429` for too many requests.
 
 ## Tests
 
@@ -75,10 +140,19 @@ npm run live-check -- http://localhost:8787 --ai   # local site, plus the AI rul
 
 The tests check every answer against the question table, and that both rules agree on each first question and disagree on every twin, backup and final. They also cover every branch of the flow, the formula parser, and the API with AI replies that are missing, slow, malformed or against the rules.
 
+## Add a topic
+
+1. In `shared/topics.ts`, add an id to `TOPIC_IDS` and describe the topic with `defineTopic`. Give it inputs for all four questions, a `correct` function, a `wrong` function and the wording.
+2. Add it to `TOPICS` in the same file.
+3. Add its expected answers to the table in `tests/topics.test.ts`.
+4. Run `npm run check`. It fails if the rules differ on the first question or agree on any other.
+
+To let the rule investigator work on it, fill in `names` and `named` with the question's inputs. Leave them empty to switch it off.
+
 ## Privacy and safety
 
 - No accounts, database or analytics. Progress stays in the browser.
-- The student's method, replies and, for the investigator, their answers are sent to OpenAI with `store: false`. The app does not store or log them. Every text box asks students not to type personal details.
+- The student's method, replies and, for the investigator, their answers are sent to OpenAI with `store: false`. The app does not store or log them. Every box for a written answer asks students not to type personal details.
 - Student text is length-limited, sent to the model as data, and never rendered as HTML.
 - The browser sends only ids and the student's own input. The Worker looks up questions and solutions itself.
 - AI routes are rate-limited per visitor and overall.
