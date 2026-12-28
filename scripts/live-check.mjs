@@ -6,6 +6,15 @@ import puppeteer from 'puppeteer-core'
 const [first, second] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
 const url = first ?? 'https://break-my-rule.kimachiakenneth.workers.dev'
 const shots = second
+// Right after a deploy, some requests still reach the old version. Wait for it to settle.
+for (let good = 0, tries = 0; good < 5 && tries < 40; tries++) {
+  const html = await (await fetch(url)).text()
+  const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1])
+  const found = await Promise.all(files.map((f) => fetch(url + f, { method: 'HEAD' })))
+  good = found.every((r) => r.ok && !r.headers.get('content-type')?.includes('html')) ? good + 1 : 0
+  await new Promise((r) => setTimeout(r, 300))
+}
+
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   args: ['--no-first-run'],

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reduce, start, type FlowEvent } from '../shared/flow'
 import app, { type Env } from '../worker/index'
 
+const page = { fetch: async () => new Response('page') } as unknown as Fetcher
 const allow = { limit: async () => ({ success: true }) } as unknown as RateLimit
-const env: Env = { PER_VISITOR: allow, EVERYONE: allow, OPENAI_API_KEY: 'test-key' }
+const env: Env = { ASSETS: page, PER_VISITOR: allow, EVERYONE: allow, OPENAI_API_KEY: 'test-key' }
 const post = (body: unknown) => app.request('/api/investigate', { method: 'POST', body: JSON.stringify(body) }, env)
 const mockFormulas = (...formulas: unknown[]) => {
   const text = JSON.stringify({ formulas })

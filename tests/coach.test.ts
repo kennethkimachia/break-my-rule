@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import app, { type Env } from '../worker/index'
 import { acceptMove } from '../worker/coach'
 
+const page = { fetch: async () => new Response('page') } as unknown as Fetcher
 const allow = { limit: async () => ({ success: true }) } as unknown as RateLimit
 const deny = { limit: async () => ({ success: false }) } as unknown as RateLimit
 const env = (extra: Partial<Env> = {}): Env => ({
+  ASSETS: page,
   PER_VISITOR: allow,
   EVERYONE: allow,
   OPENAI_API_KEY: 'test-key',
@@ -110,6 +112,18 @@ describe('coach route', () => {
     expect((await post(good, env({ PER_VISITOR: deny }))).status).toBe(429)
     expect((await post(good, env({ EVERYONE: deny }))).status).toBe(429)
     expect((await post(good, env(), { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+  })
+})
+
+describe('pages and files', () => {
+  const get = (path: string) => app.request(path, {}, env())
+  it.each(['/about', '/topic/spam', '/anything'])('serves the app at %s', async (path) => {
+    expect(await (await get(path)).text()).toBe('page')
+  })
+  it.each(['/assets/index-old.css', '/assets/index-old.js', '/api/nope'])('gives a real 404 for %s', async (path) => {
+    const response = await get(path)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 })
 

@@ -10,6 +10,7 @@ export interface Env {
   OPENAI_API_KEY?: string
   PER_VISITOR: RateLimit
   EVERYONE: RateLimit
+  ASSETS: Fetcher
 }
 
 type App = { Bindings: Env }
@@ -49,7 +50,21 @@ app.post('/api/investigate', small, limited, async (c) => {
   return result ? c.json(result) : c.json({ error: 'bad_request' }, 400)
 })
 
-app.notFound((c) => c.json({ error: 'not_found' }, 404))
+/**
+ * Files that exist never reach the Worker. Anything else is either a page of
+ * the app, such as /about, or a missing file. A missing file must not get the
+ * page's HTML, because browsers would cache that in its place.
+ */
+app.get('*', (c) => {
+  const { pathname, origin } = new URL(c.req.url)
+  if (pathname.startsWith('/api/') || pathname.split('/').at(-1)?.includes('.')) return c.notFound()
+  return c.env.ASSETS.fetch(new Request(`${origin}/`, { headers: c.req.raw.headers }))
+})
+
+app.notFound((c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.json({ error: 'not_found' }, 404)
+})
 app.onError((error, c) => {
   console.error(`server error: ${error.name}`)
   return c.json({ error: 'server_error' }, 500)
